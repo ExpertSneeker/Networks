@@ -43,8 +43,16 @@ public class PersistentQuantumStorageType implements PersistentDataType<Persiste
         if (complex.getItemStack() != null) {
             container.set(Keys.ITEM, DataType.ITEM_STACK, complex.getItemStack());
         }
-        container.set(Keys.AMOUNT, DataType.LONG, complex.getAmountLong());
-        container.set(Keys.MAX_AMOUNT, DataType.LONG, complex.getLimitLong());
+        long amount = complex.getAmountLong();
+        long limit = complex.getLimitLong();
+        if (!complex.supportsCustomMaxAmount() && amount >= 0 && limit >= 0
+            && amount <= Integer.MAX_VALUE && limit <= Integer.MAX_VALUE) {
+            container.set(Keys.AMOUNT, DataType.INTEGER, (int) amount);
+            container.set(Keys.MAX_AMOUNT, DataType.INTEGER, (int) limit);
+        } else {
+            container.set(Keys.AMOUNT, DataType.LONG, amount);
+            container.set(Keys.MAX_AMOUNT, DataType.LONG, limit);
+        }
         container.set(Keys.VOID, DataType.BOOLEAN, complex.isVoidExcess());
         container.set(Keys.SUPPORTS_CUSTOM_MAX_AMOUNT, DataType.BOOLEAN, complex.supportsCustomMaxAmount());
         return container;

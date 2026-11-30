@@ -1,5 +1,10 @@
 package com.ytdd9527.networksexpansion.core.items;
 
+import java.util.Arrays;
+import io.github.sefiraat.networks.slimefun.network.NetworkQuantumWorkbench;
+import io.github.sefiraat.networks.slimefun.network.NetworkQuantumStorage;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import org.bukkit.persistence.PersistentDataType;
 import com.balugaq.netex.api.interfaces.CraftTyped;
 import com.balugaq.netex.utils.Lang;
 import io.github.sefiraat.networks.network.stackcaches.BlueprintInstance;
@@ -33,11 +38,18 @@ public class Blueprint extends UnusableSlimefunItem implements DistinctiveItem, 
     @ParametersAreNonnullByDefault
     public static void setBlueprint(ItemStack blueprint, ItemStack[] recipe, ItemStack output) {
         final ItemMeta itemMeta = blueprint.getItemMeta();
-        DataTypeMethods.setCustom(
-            itemMeta,
-            Keys.BLUEPRINT_INSTANCE,
-            PersistentCraftingBlueprintType.TYPE,
-            new BlueprintInstance(recipe, output));
+        var data = itemMeta.getPersistentDataContainer();
+        var product = SlimefunItem.getByItem(output);
+        if (product instanceof NetworkQuantumStorage
+            && product.getRecipeType() == NetworkQuantumWorkbench.TYPE
+            && Arrays.equals(recipe, product.getRecipe())) {
+            data.remove(Keys.BLUEPRINT_INSTANCE);
+            data.set(Keys.QUANTUM_BLUEPRINT_RECIPE, PersistentDataType.STRING, product.getId());
+        } else {
+            data.remove(Keys.QUANTUM_BLUEPRINT_RECIPE);
+            DataTypeMethods.setCustom(itemMeta, Keys.BLUEPRINT_INSTANCE, PersistentCraftingBlueprintType.TYPE,
+                new BlueprintInstance(recipe, output));
+        }
         List<String> lore = new ArrayList<>();
 
         lore.add(Lang.getString("messages.blueprint.title"));

@@ -7,6 +7,7 @@ import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.sefiraat.networks.network.NetworkRoot;
 import io.github.sefiraat.networks.network.stackcaches.ItemRequest;
 import io.github.sefiraat.networks.slimefun.network.NetworkObject;
+import io.github.sefiraat.networks.slimefun.network.NetworkPowerOutlet;
 import io.github.sefiraat.networks.utils.StackUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
@@ -778,25 +779,6 @@ public class LineOperationUtil {
             return;
         }
 
-        int existingCharge = component.getCharge(location);
-
-        final int capacity = component.getCapacity();
-        final int space = capacity - existingCharge;
-
-        if (space <= 0) {
-            return;
-        }
-
-        final int possibleGeneration = Math.min(rate, space);
-        final long power = root.getRootPower();
-
-        if (power <= 0) {
-            return;
-        }
-
-        final int gen = power < possibleGeneration ? (int) power : possibleGeneration;
-
-        component.addCharge(location, gen);
-        root.removeRootPower(gen);
+        NetworkPowerOutlet.transfer(location, blockData, component, root, rate);
     }
 }

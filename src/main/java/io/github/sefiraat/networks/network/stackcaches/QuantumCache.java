@@ -103,7 +103,7 @@ public class QuantumCache extends ItemStackCache {
 
     @Nullable
     public synchronized ItemStack withdrawItem(int amount) {
-        if (this.getItemStack() == null) {
+        if (amount <= 0 || this.amount <= 0 || this.getItemStack() == null) {
             return null;
         }
         final ItemStack clone = this.getItemStack().clone();

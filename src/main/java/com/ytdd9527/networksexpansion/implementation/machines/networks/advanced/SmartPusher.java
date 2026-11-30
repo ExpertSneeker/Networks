@@ -190,44 +190,27 @@ public class SmartPusher extends SpecialSlimefunItem implements AdminDebuggable 
             final BlockMenu targetMenu = StorageCacheUtils.getMenu(container.getLocation());
             if (targetMenu != null) {
                 final NetworkRoot root = definition.getNode().getRoot();
-                final int[] slots = targetMenu
-                    .getPreset()
-                    .getSlotsAccessedByItemTransport(targetMenu, ItemTransportFlow.INSERT, null);
                 for (ItemStack template : getTemplateItems(blockMenu)) {
-                    final ItemStack clone = StackUtils.getAsQuantity(template, 1);
-                    final ItemRequest itemRequest = new ItemRequest(clone, clone.getMaxStackSize());
-                    final int limitQuantity = getLimitQuantity();
-                    if (slots.length > 0) {
-                        final ItemStack delta = targetMenu.getItemInSlot(slots[0]);
-                        if (delta == null || delta.getType() == Material.AIR) {
-                            int freeSpace = 0;
-                            for (int slot : slots) {
-                                final ItemStack itemStack = targetMenu.getItemInSlot(slot);
-                                if (itemStack == null || itemStack.getType() == Material.AIR) {
-                                    freeSpace += clone.getMaxStackSize();
-                                } else {
-                                    if (itemStack.getAmount() >= clone.getMaxStackSize()) {
-                                        continue;
-                                    }
-                                    if (StackUtils.itemsMatch(itemRequest, itemStack)) {
-                                        final int availableSpace = itemStack.getMaxStackSize() - itemStack.getAmount();
-                                        if (availableSpace > 0) {
-                                            freeSpace += availableSpace;
-                                        }
-                                    }
-                                }
-                            }
-                            if (freeSpace <= 0) {
-                                continue;
-                            }
-                            itemRequest.setAmount(Math.min(freeSpace, limitQuantity));
-
-                            final ItemStack retrieved = root.getItemStack(blockMenu.getLocation(), itemRequest);
-                            if (retrieved != null && retrieved.getType() != Material.AIR) {
-                                BlockMenuUtil.pushItem(targetMenu, retrieved, slots);
-                            }
+                    final ItemStack sample = StackUtils.getAsQuantity(template, 1);
+                    final int[] slots = targetMenu.getPreset()
+                        .getSlotsAccessedByItemTransport(targetMenu, ItemTransportFlow.INSERT, sample);
+                    int space = 0;
+                    for (int slot : slots) {
+                        ItemStack existing = targetMenu.getItemInSlot(slot);
+                        if (existing == null || existing.getType().isAir()) {
+                            space += sample.getMaxStackSize();
+                        } else if (existing.isSimilar(sample)) {
+                            space += Math.max(0, existing.getMaxStackSize() - existing.getAmount());
                         }
                     }
+                    int count = Math.min(space, getLimitQuantity());
+                    if (count <= 0) continue;
+                    ItemStack retrieved = root.getItemStack(blockMenu.getLocation(), new ItemRequest(sample, count));
+                    if (retrieved == null || retrieved.getType().isAir()) continue;
+                    int[] allowed = targetMenu.getPreset()
+                        .getSlotsAccessedByItemTransport(targetMenu, ItemTransportFlow.INSERT, retrieved);
+                    ItemStack remainder = BlockMenuUtil.pushItem(targetMenu, retrieved, allowed);
+                    if (remainder != null) root.addItemStack(blockMenu.getLocation(), remainder);
                 }
                 sendFeedback(blockMenu.getLocation(), FeedbackType.WORKING);
             } else {

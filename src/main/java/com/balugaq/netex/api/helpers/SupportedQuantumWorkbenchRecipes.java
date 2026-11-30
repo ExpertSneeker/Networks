@@ -1,5 +1,6 @@
 package com.balugaq.netex.api.helpers;
 
+import io.github.sefiraat.networks.slimefun.network.NetworkQuantumStorage;
 import io.github.sefiraat.networks.slimefun.network.NetworkQuantumWorkbench;
 import io.github.sefiraat.networks.utils.StackUtils;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -50,6 +51,8 @@ public final class SupportedQuantumWorkbenchRecipes {
 
     public static boolean testRecipe(@NotNull ItemStack[] input, @NotNull ItemStack @NotNull [] recipe) {
         for (int test = 0; test < recipe.length; test++) {
+            if (SlimefunItem.getByItem(recipe[test]) instanceof NetworkQuantumStorage
+                && !recipe[test].isSimilar(input[test])) return false;
             if (!StackUtils.itemsMatch(input[test], recipe[test])) {
                 return false;
             }

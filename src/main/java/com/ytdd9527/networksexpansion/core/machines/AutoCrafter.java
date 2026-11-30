@@ -1,5 +1,6 @@
 package com.ytdd9527.networksexpansion.core.machines;
 
+import io.github.sefiraat.networks.slimefun.network.NetworkQuantumStorage;
 import com.balugaq.netex.api.enums.FeedbackType;
 import com.balugaq.netex.api.helpers.Icon;
 import com.balugaq.netex.api.interfaces.CraftTyped;
@@ -203,7 +204,9 @@ public class AutoCrafter extends NetworkObject implements SoftCellBannable, Craf
                 final ItemStack fetched = root.getItemStack(
                     blockMenu.getLocation(), new ItemRequest(requested, requested.getAmount() * blueprintAmount));
                 fetcheds[i] = fetched;
-                if (fetched == null || fetched.getAmount() < requested.getAmount() * blueprintAmount) {
+                if (fetched == null || fetched.getAmount() != requested.getAmount() * blueprintAmount
+                    || (SlimefunItem.getByItem(requested) instanceof NetworkQuantumStorage
+                        && !requested.isSimilar(fetched))) {
                     returnItems(root, fetcheds, blockMenu);
                     return false;
                 }

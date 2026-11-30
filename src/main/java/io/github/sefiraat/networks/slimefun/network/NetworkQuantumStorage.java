@@ -1,5 +1,7 @@
 package io.github.sefiraat.networks.slimefun.network;
 
+import java.util.regex.Pattern;
+import org.bukkit.ChatColor;
 import com.balugaq.netex.api.algorithm.Calculator;
 import com.balugaq.netex.api.enums.FeedbackType;
 import com.balugaq.netex.api.helpers.Icon;
@@ -647,21 +649,16 @@ public class NetworkQuantumStorage extends SpecialSlimefunItem implements Distin
             final ItemStack clone = itemStack.clone();
             final ItemMeta itemMeta = clone.getItemMeta();
             final List<String> lore = itemMeta.getLore();
-            for (int i = 0; i < 3; i++) {
-                if (lore == null || lore.isEmpty()) {
-                    break;
-                }
-                lore.remove(lore.size() - 1);
-            }
-
-            if (supportsCustomMaxAmount) {
-                if (lore != null && !lore.isEmpty()) {
-                    lore.remove(lore.size() - 1);
+            if (lore != null) {
+                int start = lore.size() - (supportsCustomMaxAmount ? 4 : 3);
+                if (start >= 0 && ChatColor.stripColor(lore.get(start)).isBlank()
+                    && isStatusLine(lore.get(start + 1))
+                    && isNumberLine(lore.get(start + 2), "stored_amount")
+                    && (!supportsCustomMaxAmount || isNumberLine(lore.get(start + 3), "custom_max_amount"))) {
+                    itemMeta.setLore(start == 0 ? null : lore.subList(0, start));
+                    clone.setItemMeta(itemMeta);
                 }
             }
-
-            itemMeta.setLore(lore == null || lore.isEmpty() ? null : lore);
-            clone.setItemMeta(itemMeta);
 
             final QuantumCache cache =
                 new QuantumCache(clone, amount, maxAmount, voidExcess, this.supportsCustomMaxAmount);
@@ -669,6 +666,25 @@ public class NetworkQuantumStorage extends SpecialSlimefunItem implements Distin
             updateDisplayItem(menu, cache);
             return cache;
         }
+    }
+
+    private static boolean isStatusLine(String line) {
+        String format = Lang.getString("displays.quantum_storage.void_excess");
+        String status = ChatColor.stripColor(line);
+        for (String key : new String[]{"enabled_void_excess", "disabled_void_excess"}) {
+            String rendered = String.format(format, Lang.getString("displays.quantum_storage." + key));
+            if (status.equals(ChatColor.stripColor(rendered))) return true;
+        }
+        return false;
+    }
+
+    private static boolean isNumberLine(String line, String key) {
+        String format = ChatColor.stripColor(Lang.getString("displays.quantum_storage." + key));
+        int index = format.indexOf("%s");
+        if (index < 0) return false;
+        String pattern = Pattern.quote(format.substring(0, index)) + "-?[0-9]+"
+            + Pattern.quote(format.substring(index + 2));
+        return ChatColor.stripColor(line).matches(pattern);
     }
 
     private boolean isDisplayItem(@NotNull ItemStack itemStack) {

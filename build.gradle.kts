@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.ytdd9527.networksexpansion"
-version = "2.1.140"
+version = "2.1.140-coreages.1"
 
 java {
     toolchain {
@@ -100,6 +100,7 @@ tasks {
     }
 
     processResources {
+        inputs.property("pluginVersion", project.version.toString())
         filesMatching("plugin.yml") {
             expand(project.properties)
         }

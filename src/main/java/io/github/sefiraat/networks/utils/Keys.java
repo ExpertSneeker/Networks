@@ -1,5 +1,10 @@
 package io.github.sefiraat.networks.utils;
 
+import java.util.Arrays;
+import io.github.sefiraat.networks.slimefun.network.NetworkQuantumWorkbench;
+import io.github.sefiraat.networks.slimefun.network.NetworkQuantumStorage;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import org.bukkit.persistence.PersistentDataType;
 import com.jeff_media.morepersistentdatatypes.DataType;
 import io.github.mooy1.infinityexpansion.InfinityExpansion;
 import io.github.sefiraat.networks.Networks;
@@ -69,8 +74,22 @@ public class Keys {
     public static final NamespacedKey BLUEPRINT_INSTANCE2 = customNewKey(NETWORKS_ID, "ntw_blueprint");
     public static final NamespacedKey BLUEPRINT_INSTANCE3 = customNewKey(NETWORKS_CHANGED_ID, "ntw_blueprint");
 
+    public static final NamespacedKey QUANTUM_BLUEPRINT_RECIPE = newKey("quantum_blueprint_recipe");
+
     @Nullable
     public static BlueprintInstance getBlueprintInstance(ItemMeta meta) {
+        var data = meta.getPersistentDataContainer();
+        if (data.has(QUANTUM_BLUEPRINT_RECIPE, PersistentDataType.STRING)) {
+            String id = data.get(QUANTUM_BLUEPRINT_RECIPE, PersistentDataType.STRING);
+            var item = SlimefunItem.getById(id);
+            if (!(item instanceof NetworkQuantumStorage)
+                || item.isDisabled() || item.getRecipeType() != NetworkQuantumWorkbench.TYPE) {
+                return BlueprintInstance.INVALID;
+            }
+            var ingredients = Arrays.stream(item.getRecipe())
+                .map(stack -> stack == null ? null : stack.clone()).toArray(ItemStack[]::new);
+            return new BlueprintInstance(ingredients, item.getRecipeOutput().clone());
+        }
         BlueprintInstance instance;
         instance = DataTypeMethods.getCustom(
             meta, Keys.BLUEPRINT_INSTANCE, PersistentCraftingBlueprintType.TYPE);

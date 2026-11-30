@@ -13,6 +13,7 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
+import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.inventory.ItemStack;
@@ -69,33 +70,26 @@ public class NetworkPowerOutlet extends NetworkDirectional {
             return;
         }
 
-        final String charge = blockData.getData("energy-charge");
-        int chargeInt = 0;
-        if (charge != null) {
-            chargeInt = Integer.parseInt(charge);
+        sendFeedback(menu.getLocation(), transfer(targetBlock.getLocation(), blockData, component,
+            definition.getNode().getRoot(), rate));
+    }
+
+    public static FeedbackType transfer(Location target, SlimefunBlockData data, EnergyNetComponent component,
+                                        NetworkRoot root, int rate) {
+        synchronized (root) {
+            long available = root.getRootPower();
+            if (available <= 0) return FeedbackType.NOT_ENOUGH_POWER;
+            synchronized (data) {
+                if (data.isPendingRemove()) return FeedbackType.INVALID_BLOCK;
+                int before = component.getCharge(target);
+                int offer = (int) Math.min(available, Math.min(rate, component.getCapacity() - before));
+                if (offer <= 0) return FeedbackType.FULL_ENERGY_BUFFER;
+                component.addCharge(target, offer);
+                int received = Math.min(offer, component.getCharge(target) - before);
+                if (received <= 0) return FeedbackType.FULL_ENERGY_BUFFER;
+                root.removeRootPower(received);
+                return FeedbackType.WORKING;
+            }
         }
-
-        final int capacity = component.getCapacity();
-        final int space = capacity - chargeInt;
-
-        if (space <= 0) {
-            sendFeedback(menu.getLocation(), FeedbackType.FULL_ENERGY_BUFFER);
-            return;
-        }
-
-        final int possibleGeneration = Math.min(rate, space);
-        final NetworkRoot root = definition.getNode().getRoot();
-        final long power = root.getRootPower();
-
-        if (power <= 0) {
-            sendFeedback(menu.getLocation(), FeedbackType.NOT_ENOUGH_POWER);
-            return;
-        }
-
-        final int gen = power < possibleGeneration ? (int) power : possibleGeneration;
-
-        component.addCharge(targetBlock.getLocation(), gen);
-        root.removeRootPower(gen);
-        sendFeedback(menu.getLocation(), FeedbackType.WORKING);
     }
 }

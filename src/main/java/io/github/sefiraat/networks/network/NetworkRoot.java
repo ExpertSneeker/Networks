@@ -2792,11 +2792,12 @@ public class NetworkRoot extends NetworkNode {
      * 说实话这个治标不治本
      */
     public static boolean isFakeCell(BlockMenu menu) {
-        return !isRealCell(menu.getLocation());
+        return !isRealCell(menu);
     }
 
     public static boolean isRealCell(BlockMenu menu) {
-        return isRealCell(menu.getLocation());
+        return StorageCacheUtils.getSfItem(menu.getLocation()) instanceof NetworkCell cell
+            && menu.getPreset().getID().equals(cell.getId()) && StorageCacheUtils.getMenu(menu.getLocation()) == menu;
     }
 
     public static boolean isFakeCell(Location location) {
