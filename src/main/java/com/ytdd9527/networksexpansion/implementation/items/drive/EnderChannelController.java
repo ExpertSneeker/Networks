@@ -53,7 +53,15 @@ public final class EnderChannelController {
         return instance;
     }
 
+    public boolean isBoundForSale(java.util.UUID uuid) {
+        try (Connection conn=getConnection(); PreparedStatement stmt=conn.prepareStatement("SELECT 1 FROM ender_channels WHERE cell_uuid=? LIMIT 1")) {
+            stmt.setString(1,uuid.toString());
+            try (ResultSet rs=stmt.executeQuery()) { return rs.next(); }
+        } catch (SQLException e) { throw new IllegalStateException("无法核实元件频道。",e); }
+    }
+
     public boolean bind(@NotNull String channelName, @NotNull String cellUuid) {
+        if (com.ytdd9527.networksexpansion.api.cell.BulkCellSale.locked(java.util.UUID.fromString(cellUuid))) return false;
         String existing = getChannelOfCell(cellUuid);
         if (channelName.equals(existing)) {
             return true;

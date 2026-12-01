@@ -128,6 +128,14 @@ public class CellLedger {
         return new HashMap<>(allItemsView);
     }
 
+    synchronized void readBackSaleStock(Map<ItemStack,Long> committed) {
+        storage.clear();
+        totalStored = 0;
+        for (ItemKey reserved : reservedUnits) storage.putKey(reserved, 0L);
+        for (var e : committed.entrySet()) loadItemSilently(e.getKey(), e.getValue());
+        invalidateItemsView();
+    }
+
     private void invalidateItemsView() {
         allItemsView = null;
     }
@@ -172,6 +180,7 @@ public class CellLedger {
     }
 
     public synchronized void updateWhitelist(boolean whitelistEnabled, @NotNull List<ItemStack> items) {
+        if (BulkCellSale.locked(uuid)) return;
         this.whitelistEnabled = whitelistEnabled;
         whitelist.clear();
         for (ItemStack item : items) {
@@ -196,7 +205,11 @@ public class CellLedger {
         return customName;
     }
 
-    public void setCustomName(@Nullable String customName) {
+    public synchronized void setCustomName(@Nullable String customName) {
+        if (!BulkCellSale.locked(uuid)) loadCustomName(customName);
+    }
+
+    synchronized void loadCustomName(@Nullable String customName) {
         this.customName = customName;
     }
 
@@ -224,6 +237,7 @@ public class CellLedger {
     }
 
     public synchronized boolean canReceiveItem(@NotNull ItemKey key) {
+        if (BulkCellSale.locked(uuid)) return false;
         Long existing = storage.getKey(key);
         if (existing != null) {
             if (voidExcessUnits.contains(key)) {
@@ -238,6 +252,7 @@ public class CellLedger {
     }
 
     public synchronized long receiveCapacity(@NotNull ItemKey key) {
+        if (BulkCellSale.locked(uuid)) return 0;
         Long existing = storage.getKey(key);
         if (existing == null || existing <= 0) {
             return 0L;
@@ -250,6 +265,7 @@ public class CellLedger {
     }
 
     public synchronized long pushItemLong(@NotNull ItemKey key, long amount) {
+        if (BulkCellSale.locked(uuid)) return 0;
         long existing = storage.getOrDefault(key, 0L);
         if (existing > 0) {
             if (voidExcessUnits.contains(key)) {
@@ -308,6 +324,7 @@ public class CellLedger {
     }
 
     private long takeItemInternal(@NotNull ItemKey key, long amount) {
+        if (BulkCellSale.locked(uuid)) return 0;
         Long existing = storage.getKey(key);
         if (existing == null || existing <= 0 || amount <= 0) {
             return 0L;
@@ -342,6 +359,7 @@ public class CellLedger {
     }
 
     public synchronized void setReserved(@NotNull ItemKey key, boolean reserved) {
+        if (BulkCellSale.locked(uuid)) return;
         if (reserved) {
             if (CellAcceptRules.isNbtOversized(key.getItemStack())) {
                 return;
@@ -382,6 +400,7 @@ public class CellLedger {
     }
 
     public synchronized void setVoidExcessUnit(@NotNull ItemKey key, boolean voidExcess) {
+        if (BulkCellSale.locked(uuid)) return;
         if (voidExcess) {
             if (CellAcceptRules.isNbtOversized(key.getItemStack())) {
                 return;

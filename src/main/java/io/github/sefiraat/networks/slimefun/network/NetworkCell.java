@@ -1,5 +1,7 @@
 package io.github.sefiraat.networks.slimefun.network;
 
+import com.balugaq.netex.utils.RootWriteLock;
+import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.sefiraat.networks.network.NodeType;
 import io.github.sefiraat.networks.slimefun.NetworkSlimefunItems;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
@@ -10,7 +12,9 @@ import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction
 import lombok.Setter;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset;
 import me.mrCookieSlime.Slimefun.api.item_transport.ItemTransportFlow;
+import org.bukkit.Location;
 import org.bukkit.block.Block;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -23,6 +27,7 @@ public class NetworkCell extends NetworkObject {
 
     public static final List<Integer> SLOTS = new ArrayList<>();
     private static final String KEY_UUID = "display-uuid";
+    public static final String BULK_ORDER = "coreages_bulk_order";
 
     static {
         for (int i = 0; i < 54; i++) {
@@ -43,6 +48,25 @@ public class NetworkCell extends NetworkObject {
         }
     }
 
+    public static boolean isSaleReserved(Location location) {
+        var data = StorageCacheUtils.getBlock(location);
+        if (data == null || !data.isDataLoaded()) return true;
+        String order = data.getData(BULK_ORDER);
+        return order != null && !order.isEmpty();
+    }
+
+    @Override
+    protected void onBreak(BlockBreakEvent event) {
+        // Slimefun already marks every block pending removal before calling this handler.
+        synchronized (RootWriteLock.get()) {
+            if (isSaleReserved(event.getBlock().getLocation())) {
+                event.setCancelled(true);
+                return;
+            }
+            super.onBreak(event);
+        }
+    }
+
     @Override
     public void postRegister() {
         new BlockMenuPreset(this.getId(), this.getItemName()) {
@@ -54,10 +78,10 @@ public class NetworkCell extends NetworkObject {
 
             @Override
             public boolean canOpen(@NotNull Block block, @NotNull Player player) {
-                return player.hasPermission("slimefun.inventory.bypass")
+                return !isSaleReserved(block.getLocation()) && (player.hasPermission("slimefun.inventory.bypass")
                     || (NetworkSlimefunItems.NETWORK_CELL.canUse(player, false)
                     && Slimefun.getProtectionManager()
-                    .hasPermission(player, block.getLocation(), Interaction.INTERACT_BLOCK));
+                    .hasPermission(player, block.getLocation(), Interaction.INTERACT_BLOCK)));
             }
 
             @Override

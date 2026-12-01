@@ -116,6 +116,7 @@ public final class CellPersistence {
     }
 
     public static void setCurrentPerTypeLimit(@NotNull ItemStack itemStack, long current) {
+        if (BulkCellSale.locked(getCellUUID(itemStack))) return;
         ItemMeta meta = itemStack.getItemMeta();
         if (meta == null) {
             return;
@@ -156,6 +157,7 @@ public final class CellPersistence {
     }
 
     public static void setCustomName(@NotNull ItemStack itemStack, @Nullable String name) {
+        if (BulkCellSale.locked(getCellUUID(itemStack))) return;
         ItemMeta meta = itemStack.getItemMeta();
         if (meta == null) {
             return;
@@ -307,7 +309,7 @@ public final class CellPersistence {
             return;
         }
         String customName = PersistentDataAPI.getString(meta, Keys.CELL_CUSTOM_NAME);
-        cache.setCustomName(customName);
+        cache.loadCustomName(customName);
     }
 
     private static void restoreStoredItems(@NotNull CellLedger cache, @NotNull UUID uuid) {

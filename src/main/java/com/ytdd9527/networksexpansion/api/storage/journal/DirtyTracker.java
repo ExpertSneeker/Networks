@@ -21,6 +21,15 @@ public class DirtyTracker {
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private Map<UUID, Map<Long, DirtyEntry>> pendingFlush = null;
 
+    public boolean hasPending(UUID uuid) {
+        lock.readLock().lock();
+        try {
+            return dirtyMapRef.get().containsKey(uuid) || pendingFlush != null && pendingFlush.containsKey(uuid);
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
     public record DirtyEntry(JournalOp op, long newAmount, long timestamp, long sequence) {
     }
 

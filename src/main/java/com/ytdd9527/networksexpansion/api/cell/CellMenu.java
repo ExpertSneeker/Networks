@@ -74,6 +74,10 @@ public final class CellMenu {
         }
     }
 
+    public static boolean isOpenForSale(UUID uuid) {
+        return OPENING_CELL.containsValue(uuid);
+    }
+
     @Nullable
     public static UUID getOpeningCell(@NotNull UUID playerUuid) {
         return OPENING_CELL.get(playerUuid);
@@ -108,6 +112,7 @@ public final class CellMenu {
     }
 
     public static void open(@NotNull Player player, @NotNull ItemStack cellItem) {
+        if (BulkCellSale.locked(StorageCell.getCellUUID(cellItem))) return;
         UUID uuid = StorageCell.getOrCreateCellUUID(cellItem);
         initPages(uuid);
         openView(player, uuid);

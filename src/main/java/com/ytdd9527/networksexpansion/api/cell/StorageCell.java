@@ -34,6 +34,10 @@ public class StorageCell extends SpecialSlimefunItem implements NotPlaceable {
         addItemHandler(CellUseHandler.create(new CellUseHandler.CellUse() {
             @Override
             public boolean prepare(@NotNull org.bukkit.entity.Player player, @NotNull ItemStack cell) {
+                if (BulkCellSale.locked(getCellUUID(cell))) {
+                    player.sendMessage("元件正在进行整仓结算。");
+                    return false;
+                }
                 if (CellPersistence.isWrongServer(player, cell)) {
                     player.sendMessage(Lang.getString(CellnetText.CELL_WRONG_SERVER));
                     return false;
@@ -49,6 +53,10 @@ public class StorageCell extends SpecialSlimefunItem implements NotPlaceable {
                 CellMenu.open(player, cell);
             }
         }));
+    }
+
+    public long registeredTypeLimit() {
+        return perTypeLimit;
     }
 
     public static boolean isStorageCell(@Nullable ItemStack itemStack) {

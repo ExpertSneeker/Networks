@@ -62,6 +62,11 @@ public final class CellUniqueness {
         return collectUuidStrings(menu).contains(uuid);
     }
 
+    public static synchronized boolean isMountedForSale(java.util.UUID uuid) {
+        var locations = UUID_TO_DRIVES.get(uuid.toString());
+        return locations != null && !locations.isEmpty();
+    }
+
     public static synchronized void registerCell(@NotNull Location driveLocation, @NotNull ItemStack cell) {
         String uuid = getUuidString(cell);
         if (uuid == null) {
@@ -118,7 +123,8 @@ public final class CellUniqueness {
     }
 
     public static boolean isDuplicate(@NotNull BlockMenu menu, @NotNull ItemStack candidate) {
-        return isDuplicateUuid(menu, candidate) || isDuplicateAcrossDrives(menu.getLocation(), candidate);
+        return com.ytdd9527.networksexpansion.api.cell.BulkCellSale.locked(com.ytdd9527.networksexpansion.api.cell.StorageCell.getCellUUID(candidate))
+            || isDuplicateUuid(menu, candidate) || isDuplicateAcrossDrives(menu.getLocation(), candidate);
     }
 
     public static void scanAndEjectDuplicates(@NotNull BlockMenu menu, @NotNull Player player) {

@@ -2645,9 +2645,12 @@ public class NetworkRoot extends NetworkNode {
         }
 
         for (BlockMenu blockMenu : getCellMenus()) {
-            if (isFakeCell(blockMenu)) continue;
-            blockMenu.markDirty();
-            BlockMenuUtil.pushItem(blockMenu, incoming, CELL_AVAILABLE_SLOTS);
+            // Cell reservations and withdrawals use the same lock as this last check and insertion.
+            synchronized (RootWriteLock.get()) {
+                if (isFakeCell(blockMenu)) continue;
+                blockMenu.markDirty();
+                BlockMenuUtil.pushItem(blockMenu, incoming, CELL_AVAILABLE_SLOTS);
+            }
             if (incoming.getAmount() == 0) {
                 // Netex - Reduce start
                 uncontrolAccessInput(accessor);
@@ -2792,7 +2795,9 @@ public class NetworkRoot extends NetworkNode {
      * 说实话这个治标不治本
      */
     public static boolean isFakeCell(BlockMenu menu) {
-        return !isRealCell(menu);
+        var data = StorageCacheUtils.getBlock(menu.getLocation());
+        return data == null || data.isPendingRemove() || !isRealCell(menu)
+            || NetworkCell.isSaleReserved(menu.getLocation());
     }
 
     public static boolean isRealCell(BlockMenu menu) {

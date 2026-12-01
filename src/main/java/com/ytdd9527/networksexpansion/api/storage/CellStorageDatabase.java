@@ -24,6 +24,7 @@ public class CellStorageDatabase {
     private static final Logger LOGGER = Networks.getInstance().getLogger();
     private static final AtomicLong FLUSH_COUNTER = new AtomicLong(0);
 
+    private final com.ytdd9527.networksexpansion.api.storage.dao.CellSaleStore sales;
     private final StorageConfig storageConfig;
     private final ConnectionManager connMgr;
     private final SchemaManager schemaManager;
@@ -47,6 +48,7 @@ public class CellStorageDatabase {
         this.bridge = new ItemKeyTplIdBridge(templateRegistry);
         this.dirtyTracker = new DirtyTracker();
         this.writeStrategy = new WriteStrategy();
+        this.sales = new com.ytdd9527.networksexpansion.api.storage.dao.CellSaleStore(connMgr, bridge, writeStrategy);
         this.journalWriter = new JournalWriter(writeStrategy, dirtyTracker, connMgr);
         this.checkpointTask = new CheckpointTask(connMgr, writeStrategy, ddl, storageConfig);
         this.storageController = new CellDao(connMgr, bridge, dirtyTracker);
@@ -58,6 +60,7 @@ public class CellStorageDatabase {
         schemaManager.markSchemaVersion();
         templateRegistry.preloadAll();
         checkpointTask.replayPendingJournal();
+        com.ytdd9527.networksexpansion.api.cell.BulkCellSale.loadLocks(sales.init());
 
         checkpointExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "NetworksExpansion-Cellnet-Checkpoint");
@@ -90,6 +93,12 @@ public class CellStorageDatabase {
         }
 
         LOGGER.info(Networks.getLocalizationService().getString(CellnetText.PERSISTENCE_DB_INITIALIZED));
+    }
+
+    public com.ytdd9527.networksexpansion.api.storage.dao.CellSaleStore saleStore(java.util.UUID uuid) {
+        journalWriter.flush();
+        if (dirtyTracker.hasPending(uuid)) throw new IllegalStateException("元件修改尚未落盘。");
+        return sales;
     }
 
     public void saveAllAsync() {
