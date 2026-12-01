@@ -256,15 +256,7 @@ public abstract class AbstractGrid extends NetworkObject {
                 if (itemMeta == null) {
                     continue;
                 }
-                List<String> lore = itemMeta.getLore();
-
-                if (lore == null) {
-                    lore = getLoreAddition(entry.getValue());
-                } else {
-                    lore.addAll(getLoreAddition(entry.getValue()));
-                }
-
-                itemMeta.setLore(lore);
+                GridDisplayLore.append(itemMeta, getLoreAddition(entry.getValue()));
                 displayStack.setItemMeta(itemMeta);
                 screen.setItem(getDisplaySlots()[i], displayStack, (player, slot, item, action) -> {
                     takeItem(player, item, action, screen);
@@ -401,14 +393,9 @@ public abstract class AbstractGrid extends NetworkObject {
             return;
         }
 
-        final List<String> cloneLore = cloneMeta.getLore();
-        if (cloneLore == null || cloneLore.size() < 2) {
+        if (!GridDisplayLore.remove(cloneMeta)) {
             return;
         }
-
-        cloneLore.removeLast();
-        cloneLore.removeLast();
-        cloneMeta.setLore(cloneLore);
         clone.setItemMeta(cloneMeta);
 
         NetworkRoot root = definition.getNode().getRoot();

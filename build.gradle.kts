@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.ytdd9527.networksexpansion"
-version = "2.1.140-coreages.1"
+version = "2.1.140-coreages.grid.1"
 
 java {
     toolchain {

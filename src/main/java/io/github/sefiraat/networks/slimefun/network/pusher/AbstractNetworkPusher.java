@@ -88,30 +88,41 @@ public abstract class AbstractNetworkPusher extends NetworkDirectional implement
             int[] slots =
                 targetMenu.getPreset().getSlotsAccessedByItemTransport(targetMenu, ItemTransportFlow.INSERT, clone);
 
+            int remaining = clone.getMaxStackSize();
+            int emptySlot = -1;
+            int matchingSlot = -1;
             for (int slot : slots) {
-                final ItemStack itemStack = targetMenu.getItemInSlot(slot);
-
-                if (itemStack != null && itemStack.getType() != Material.AIR) {
-                    final int space = itemStack.getMaxStackSize() - itemStack.getAmount();
-                    if (space > 0 && StackUtils.itemsMatch(itemRequest, itemStack)) {
-                        itemRequest.setAmount(space);
-                    } else {
-                        continue;
+                final ItemStack existing = targetMenu.getItemInSlot(slot);
+                if (existing == null || existing.getType().isAir()) {
+                    if (emptySlot == -1) {
+                        emptySlot = slot;
+                    }
+                } else if (StackUtils.itemsMatch(itemRequest, existing)) {
+                    remaining -= existing.getAmount();
+                    if (matchingSlot == -1) {
+                        matchingSlot = slot;
                     }
                 }
+            }
 
-                ItemStack retrieved =
-                    definition.getNode().getRoot().getItemStack(blockMenu.getLocation(), itemRequest);
-                if (retrieved != null) {
-                    BlockMenuUtil.pushItem(targetMenu, retrieved, slots);
-                    sendFeedback(blockMenu.getLocation(), FeedbackType.WORKING);
-                    if (definition.getNode().getRoot().isDisplayParticles()) {
-                        showParticle(blockMenu.getLocation(), direction);
-                    }
-                } else {
-                    sendFeedback(blockMenu.getLocation(), FeedbackType.NO_ITEM_FOUND);
-                }
-                break;
+            final int targetSlot = matchingSlot == -1 ? emptySlot : matchingSlot;
+            if (remaining <= 0 || targetSlot == -1) {
+                continue;
+            }
+            itemRequest.setAmount(remaining);
+            final var root = definition.getNode().getRoot();
+            ItemStack retrieved = root.getItemStack(blockMenu.getLocation(), itemRequest);
+            if (retrieved == null) {
+                sendFeedback(blockMenu.getLocation(), FeedbackType.NO_ITEM_FOUND);
+                continue;
+            }
+            ItemStack remainder = BlockMenuUtil.pushItem(targetMenu, retrieved, targetSlot);
+            if (remainder != null) {
+                root.addItemStack(blockMenu.getLocation(), remainder);
+            }
+            sendFeedback(blockMenu.getLocation(), FeedbackType.WORKING);
+            if (root.isDisplayParticles()) {
+                showParticle(blockMenu.getLocation(), direction);
             }
         }
     }

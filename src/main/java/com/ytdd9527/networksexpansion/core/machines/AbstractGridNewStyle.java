@@ -22,6 +22,7 @@ import io.github.sefiraat.networks.network.NodeDefinition;
 import io.github.sefiraat.networks.network.NodeType;
 import io.github.sefiraat.networks.slimefun.network.grid.AbstractGrid;
 import io.github.sefiraat.networks.slimefun.network.grid.GridCache;
+import io.github.sefiraat.networks.slimefun.network.grid.GridDisplayLore;
 import io.github.sefiraat.networks.slimefun.network.grid.GridCache.DisplayMode;
 import io.github.sefiraat.networks.utils.StackUtils;
 import io.github.sefiraat.networks.utils.Theme;
@@ -95,15 +96,9 @@ public abstract class AbstractGridNewStyle extends AbstractGrid implements Keybi
         if (cloneMeta == null) {
             return null;
         }
-        final List<String> cloneLore = cloneMeta.getLore();
-
-        if (cloneLore == null || cloneLore.size() < 2) {
+        if (!GridDisplayLore.remove(cloneMeta)) {
             return null;
         }
-
-        cloneLore.removeLast();
-        cloneLore.removeLast();
-        cloneMeta.setLore(cloneLore);
         clone.setItemMeta(cloneMeta);
 
         return clone;
@@ -261,15 +256,7 @@ public abstract class AbstractGridNewStyle extends AbstractGrid implements Keybi
                     if (itemMeta == null) {
                         continue;
                     }
-                    List<String> lore = itemMeta.getLore();
-
-                    if (lore == null) {
-                        lore = getLoreAddition(entry.getValue());
-                    } else {
-                        lore.addAll(getLoreAddition(entry.getValue()));
-                    }
-
-                    itemMeta.setLore(lore);
+                    GridDisplayLore.append(itemMeta, getLoreAddition(entry.getValue()));
                     displayStack.setItemMeta(itemMeta);
                     screen.setItem(getDisplaySlots()[i], displayStack, displayKeybinds());
                 } else {
@@ -313,15 +300,7 @@ public abstract class AbstractGridNewStyle extends AbstractGrid implements Keybi
                     if (itemMeta == null) {
                         continue;
                     }
-                    List<String> lore = itemMeta.getLore();
-
-                    if (lore == null) {
-                        lore = getHistoryLoreAddition();
-                    } else {
-                        lore.addAll(getHistoryLoreAddition());
-                    }
-
-                    itemMeta.setLore(lore);
+                    GridDisplayLore.append(itemMeta, getHistoryLoreAddition());
                     displayStack.setItemMeta(itemMeta);
                     screen.setItem(getDisplaySlots()[i], displayStack, displayKeybinds());
                 } else {
