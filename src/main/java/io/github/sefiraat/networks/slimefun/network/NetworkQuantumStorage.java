@@ -644,7 +644,7 @@ public class NetworkQuantumStorage extends SpecialSlimefunItem implements Distin
             || isDisplayItem(itemStack)
             || StackUtils.isBlacklisted(itemStack)) {
             menu.addItem(ITEM_SLOT, ItemStackUtil.getCleanItem(Icon.QUANTUM_STORAGE_NO_ITEM));
-            return new QuantumCache(null, 0, maxAmount, false, this.supportsCustomMaxAmount);
+            return new QuantumCache(null, 0, maxAmount, voidExcess, this.supportsCustomMaxAmount);
         } else {
             final ItemStack clone = itemStack.clone();
             final ItemMeta itemMeta = clone.getItemMeta();

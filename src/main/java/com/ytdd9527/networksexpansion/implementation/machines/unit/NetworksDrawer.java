@@ -797,6 +797,23 @@ public class NetworksDrawer extends SpecialSlimefunItem implements DistinctiveIt
         }
     }
 
+    // Earlier builds did not mark a detached drawer as placed when its handle was placed again.
+    // Only handles from a normal break under the corrected placement rules certify detachment.
+    private static NamespacedKey detachedKey() {
+        return new NamespacedKey(Networks.getInstance(), "verified_detached_id");
+    }
+
+    public static boolean hasVerifiedBreak(ItemStack item) {
+        Integer seen = item.getPersistentDataContainer().get(detachedKey(), PersistentDataType.INTEGER);
+        return seen != null && seen == getBoundId(item);
+    }
+
+    private ItemStack detachedItem(int id) {
+        ItemStack shell = bindIdNew(getItem(), id, isLocked(id), isVoidExcess(id));
+        shell.editMeta(meta -> meta.getPersistentDataContainer().set(detachedKey(), PersistentDataType.INTEGER, id));
+        return shell;
+    }
+
     public void onPlace(@NotNull BlockPlaceEvent e) {
         if (com.ytdd9527.networksexpansion.utils.databases.BulkDrawerReservations.reserved(getBoundId(e.getItemInHand()))) {
             e.setCancelled(true);
@@ -831,7 +848,14 @@ public class NetworksDrawer extends SpecialSlimefunItem implements DistinctiveIt
         int id = getBoundId(itemInHand);
         if (id != -1) {
             StorageUnitData data = DataStorage.getCachedStorageData(id).orElse(null);
-            if (data != null && data.isPlaced() && !l.equals(data.getLastLocation())) {
+            if (data == null) {
+                DataStorage.requestStorageData(id);
+                e.setCancelled(true);
+                p.sendMessage("§e仓号数据尚未就绪，请稍后重新放置。");
+                Slimefun.getDatabaseManager().getBlockDataController().removeBlock(l);
+                return;
+            }
+            if (data.isPlaced() && !l.equals(data.getLastLocation())) {
                 // This container already exists and placed in another location
                 p.sendMessage(Lang.getString("messages.unsupported-operation.drawer.already_exists"));
                 Location currLoc = data.getLastLocation();
@@ -868,6 +892,8 @@ public class NetworksDrawer extends SpecialSlimefunItem implements DistinctiveIt
                     voidExcesses.remove(lastLoc);
                 }
             }
+            data.setLastLocation(l);
+            data.setPlaced(true);
             requestData(l, id);
             // This prevents creative player from getting too many same id item
             if (p.getGameMode() == GameMode.CREATIVE) {
@@ -917,13 +943,13 @@ public class NetworksDrawer extends SpecialSlimefunItem implements DistinctiveIt
         if (data != null) {
             data.setPlaced(false);
             int id = data.getId();
-            b.getWorld().dropItemNaturally(l, bindIdNew(getItem(), id, isLocked(id), isVoidExcess(id)));
+            b.getWorld().dropItemNaturally(l, detachedItem(id));
         } else {
             // Data not loaded, just drop with the stored one.
             int id = getContainerId(l);
             if (id != -1) {
                 DataStorage.setContainerStatus(id, false);
-                b.getWorld().dropItemNaturally(l, bindIdNew(getItem(), id, isLocked(id), isVoidExcess(id)));
+                b.getWorld().dropItemNaturally(l, detachedItem(id));
             }
         }
         Slimefun.getDatabaseManager().getBlockDataController().removeBlock(l);
