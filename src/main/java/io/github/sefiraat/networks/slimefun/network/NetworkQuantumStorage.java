@@ -698,7 +698,8 @@ public class NetworkQuantumStorage extends SpecialSlimefunItem implements Distin
         if (blockMenu != null) {
             final QuantumCache cache = CACHES.remove(blockMenu.getLocation());
 
-            if (cache != null && cache.getAmountLong() > 0 && cache.getItemStack() != null) {
+            if (cache != null && ((cache.getAmountLong() > 0 && cache.getItemStack() != null)
+                || cache.isVoidExcess() || (supportsCustomMaxAmount && cache.getLimitLong() != maxAmount))) {
                 final ItemStack itemToDrop = this.getItem().clone();
                 final ItemMeta itemMeta = itemToDrop.getItemMeta();
 
