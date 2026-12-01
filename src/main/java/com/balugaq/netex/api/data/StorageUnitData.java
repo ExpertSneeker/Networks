@@ -189,9 +189,13 @@ public class StorageUnitData {
         }
     }
 
-    public synchronized void setReservedAmount(String order, int itemId, int amount) {
+    public synchronized void setReservedAmount(String order, int itemId, ItemStack sample, int amount, boolean keepType) {
         if (!BulkDrawerReservations.owns(id, order) || amount < 0) throw new IllegalStateException("Drawer reservation mismatch");
-        writeItemAmount(itemId, amount);
+        var current = storedItems.get(itemId);
+        if (current != null && !current.getSample().isSimilar(sample)) throw new IllegalStateException("Drawer item changed");
+        DataStorage.persistReservedAmount(id, itemId, amount, keepType, order, sample);
+        if (amount == 0 && !keepType) storedItems.remove(itemId);
+        else storedItems.computeIfAbsent(itemId, key -> new ItemContainer(key, sample, amount)).setAmount(amount);
     }
 
     public synchronized void setItemAmount(int itemId, int amount) {

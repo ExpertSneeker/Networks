@@ -194,6 +194,31 @@ public class DataSource {
         scheduleExecute(sql, Lang.getString("messages.data-saving.error-occurred-when-updating-storage"));
     }
 
+    /** Restore rows removed by an ordinary zero-count write. ItemStored has no unique key. */
+    void persistReservedAmount(int drawer, int itemId, int amount, boolean keepType, String order, ItemStack sample) {
+        ItemStack known = itemMap.get(itemId);
+        if (known == null || !known.isSimilar(sample)) throw new IllegalStateException("Drawer sample differs from catalog");
+        Networks.getQueryQueue().scheduleQuery(() -> {
+            if (!BulkDrawerReservations.owns(drawer, order)) return true;
+            var file = Networks.getInstance().getDataFolder().toPath().resolve("CargoStorageUnits.db");
+            try (var saleDb = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath())) {
+                saleDb.setAutoCommit(false);
+                try (var remove = saleDb.prepareStatement("DELETE FROM ItemStored WHERE ContainerID=? AND ItemID=?");
+                     var insert = saleDb.prepareStatement("INSERT INTO ItemStored(ContainerID, ItemID, Amount) VALUES(?,?,?)")) {
+                    remove.setInt(1, drawer); remove.setInt(2, itemId); remove.executeUpdate();
+                    if (amount > 0 || keepType) {
+                        insert.setInt(1, drawer); insert.setInt(2, itemId); insert.setInt(3, amount); insert.executeUpdate();
+                    }
+                    saleDb.commit();
+                }
+                return true;
+            } catch (SQLException ex) {
+                logger.warning("Cannot persist reserved drawer quantity: " + ex.getMessage());
+                return false;
+            }
+        });
+    }
+
     void updateItemAmount(int containerId, int itemId, int amount) {
         if (NetworksDrawer.isLocked(containerId)) {
             if (amount < 0) {

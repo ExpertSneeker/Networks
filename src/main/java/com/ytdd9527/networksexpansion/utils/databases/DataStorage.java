@@ -95,6 +95,10 @@ public class DataStorage {
         dataSource.updateContainer(id, "LastLocation", formatLocation(l));
     }
 
+    public static void persistReservedAmount(int id, int itemId, int count, boolean keepType, String order, ItemStack sample) {
+        dataSource.persistReservedAmount(id, itemId, count, keepType, order, sample);
+    }
+
     // This will not update the current data cache!
     public static void addStoredItem(int containerId, int itemId, int amount) {
         dataSource.addStoredItem(containerId, itemId, amount);
@@ -149,6 +153,7 @@ public class DataStorage {
     private static void loadContainer(int id) {
         StorageUnitData data = dataSource.getStorageData(id);
         cache.put(id, Optional.ofNullable(data));
-        state.put(id, true);
+        // Existing warehouses become ready only after getStoredItem has filled the shared item map.
+        if (data == null) state.put(id, true);
     }
 }
