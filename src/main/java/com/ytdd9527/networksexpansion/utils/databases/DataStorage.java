@@ -26,10 +26,15 @@ public class DataStorage {
 
     public static void requestStorageData(int id) {
         // First check if loading or already loaded
-        if (!state.containsKey(id)) {
+        if (state.putIfAbsent(id, false) == null) {
             Networks.getQueryQueue().scheduleQuery(() -> {
-                loadContainer(id);
-                return true;
+                try {
+                    loadContainer(id);
+                    return true;
+                } catch (RuntimeException failure) {
+                    state.remove(id, false);
+                    throw failure;
+                }
             });
         }
     }
@@ -101,12 +106,20 @@ public class DataStorage {
     }
 
     // This will not update the current data cache!
-    public static void setStoredAmount(int containerId, int itemId, int amount) {
+    public static synchronized void setStoredAmount(int containerId, int itemId, int amount) {
         Map<Integer, Integer> items = changes.computeIfAbsent(containerId, k -> new HashMap<>());
         items.put(itemId, amount);
     }
 
-    public static void saveAmountChange() {
+    /** Persist just one detached drawer through the normal ordered database writer. */
+    public static synchronized void flushStoredAmounts(int containerId) {
+        Map<Integer, Integer> pending = changes.remove(containerId);
+        if (pending != null) {
+            pending.forEach((itemId, amount) -> dataSource.updateItemAmount(containerId, itemId, amount));
+        }
+    }
+
+    public static synchronized void saveAmountChange() {
         Networks.getInstance().getLogger().info(Lang.getString("messages.data-saving.saving-drawer"));
         Map<Integer, Map<Integer, Integer>> lastChanges = changes;
         changes = new ConcurrentHashMap<>();
@@ -136,6 +149,6 @@ public class DataStorage {
     private static void loadContainer(int id) {
         StorageUnitData data = dataSource.getStorageData(id);
         cache.put(id, Optional.ofNullable(data));
-        state.put(id, data == null);
+        state.put(id, true);
     }
 }

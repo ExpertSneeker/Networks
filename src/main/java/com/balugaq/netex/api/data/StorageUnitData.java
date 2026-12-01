@@ -6,6 +6,7 @@ import com.ytdd9527.networksexpansion.utils.databases.DataStorage;
 import io.github.sefiraat.networks.network.NetworkRoot;
 import io.github.sefiraat.networks.network.stackcaches.ItemRequest;
 import io.github.sefiraat.networks.utils.StackUtils;
+import com.ytdd9527.networksexpansion.utils.databases.BulkDrawerReservations;
 import lombok.Getter;
 import lombok.ToString;
 import org.bukkit.Bukkit;
@@ -158,6 +159,7 @@ public class StorageUnitData {
     }
 
     public synchronized void setPlaced(boolean isPlaced) {
+        if (BulkDrawerReservations.reserved(id)) return;
         if (this.isPlaced != isPlaced) {
             this.isPlaced = isPlaced;
             DataStorage.setContainerStatus(id, isPlaced);
@@ -165,6 +167,7 @@ public class StorageUnitData {
     }
 
     public synchronized void setSizeType(StorageUnitType sizeType) {
+        if (BulkDrawerReservations.reserved(id)) return;
         if (this.sizeType != sizeType) {
             this.sizeType = sizeType;
             DataStorage.setContainerSizeType(id, sizeType);
@@ -172,19 +175,31 @@ public class StorageUnitData {
     }
 
     public synchronized void setLastLocation(Location lastLocation) {
+        if (BulkDrawerReservations.reserved(id)) return;
         if (this.lastLocation != lastLocation) {
             this.lastLocation = lastLocation;
             DataStorage.setContainerLocation(id, lastLocation);
         }
     }
 
-    public void removeItem(int itemId) {
+    public synchronized void removeItem(int itemId) {
+        if (BulkDrawerReservations.reserved(id)) return;
         if (storedItems.remove(itemId) != null) {
             DataStorage.deleteStoredItem(id, itemId);
         }
     }
 
+    public synchronized void setReservedAmount(String order, int itemId, int amount) {
+        if (!BulkDrawerReservations.owns(id, order) || amount < 0) throw new IllegalStateException("Drawer reservation mismatch");
+        writeItemAmount(itemId, amount);
+    }
+
     public synchronized void setItemAmount(int itemId, int amount) {
+        if (BulkDrawerReservations.reserved(id)) return;
+        writeItemAmount(itemId, amount);
+    }
+
+    private void writeItemAmount(int itemId, int amount) {
         if (amount < 0) {
             // Directly remove
             removeItem(itemId);
@@ -198,6 +213,7 @@ public class StorageUnitData {
     }
 
     public synchronized void removeAmount(int itemId, int amount) {
+        if (BulkDrawerReservations.reserved(id)) return;
         ItemContainer container = storedItems.get(itemId);
         if (container != null) {
             container.removeAmount(amount);
@@ -252,6 +268,7 @@ public class StorageUnitData {
 
     @Nullable
     public synchronized ItemStack requestItem(@Nullable Location accessor, ItemRequest itemRequest, boolean contentLocked) {
+        if (BulkDrawerReservations.reserved(id)) return null;
         ItemStack item = itemRequest.getItemStack();
         if (item == null) {
             return null;
@@ -402,6 +419,7 @@ public class StorageUnitData {
      */
     public synchronized int addStoredItem(
         @Nullable Location accessor, ItemStack item, int amount, boolean contentLocked, boolean force) {
+        if (BulkDrawerReservations.reserved(id)) return 0;
         int add = 0;
         boolean isVoidExcess = NetworksDrawer.isVoidExcess(getLastLocation());
         List<ItemContainer> stored = getStoredItems();

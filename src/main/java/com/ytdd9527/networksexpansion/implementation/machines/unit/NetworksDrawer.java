@@ -798,6 +798,10 @@ public class NetworksDrawer extends SpecialSlimefunItem implements DistinctiveIt
     }
 
     public void onPlace(@NotNull BlockPlaceEvent e) {
+        if (com.ytdd9527.networksexpansion.utils.databases.BulkDrawerReservations.reserved(getBoundId(e.getItemInHand()))) {
+            e.setCancelled(true);
+            return;
+        }
         Location l = e.getBlock().getLocation();
         ItemStack itemInHand = e.getItemInHand();
         Player p = e.getPlayer();

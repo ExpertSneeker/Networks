@@ -128,6 +128,7 @@ public class StorageUnitUpgradeTable extends SpecialSlimefunItem implements Admi
             if (match(menu, each.getKey())) {
                 ItemStack itemInSlot = menu.getItemInSlot(outputSlot);
                 int id = NetworksDrawer.getBoundId(menu.getItemInSlot(inputSlots[4]));
+                if (com.ytdd9527.networksexpansion.utils.databases.BulkDrawerReservations.reserved(id)) return;
                 ItemStack out = each.getValue().clone();
                 if (id != -1) {
                     if (itemInSlot != null && itemInSlot.getType() != Material.AIR) {
