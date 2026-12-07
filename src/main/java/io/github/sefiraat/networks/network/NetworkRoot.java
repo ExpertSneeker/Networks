@@ -1485,7 +1485,7 @@ public class NetworkRoot extends NetworkNode {
 
     /**
      * 槽位型存储（网络单元、合成机输出、贪婪方块）的取货匹配。
-     * 玩家在网格点选潜影盒或收纳袋时，按完整组件精确匹配该件实物；
+     * 网格已在取物入口拦住潜影盒；收纳袋仍按完整组件精确匹配该件实物。
      * 其余请求（含自动化）及计数型存储仍沿用 {@link StackUtils#itemsMatch} 对容器的拒绝。
      */
     private static boolean slotItemMatches(ItemRequest request, ItemStack slotItem, @Nullable MatchOption option) {
@@ -1507,6 +1507,9 @@ public class NetworkRoot extends NetworkNode {
      */
     public @Nullable ItemStack getItemStack(
         @Nullable Location accessor, ItemRequest request, @Nullable MatchOption option) {
+        if (request instanceof GridItemRequest && GridItemRequest.blocksWithdrawal(request.getItemStack())) {
+            return null;
+        }
         ItemStack stackToReturn = null;
 
         if (request.getAmount() <= 0) {
@@ -1950,6 +1953,9 @@ public class NetworkRoot extends NetworkNode {
         for (int i = 0; i < requests.size(); i++) {
             results.add(null);
             final ItemRequest request = requests.get(i);
+            if (request instanceof GridItemRequest && GridItemRequest.blocksWithdrawal(request.getItemStack())) {
+                continue;
+            }
             if (request.getAmount() <= 0) {
                 FeedbackSendable.sendFeedback0(accessor, FeedbackType.ROOT_REQUEST_0);
                 continue;

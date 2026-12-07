@@ -383,7 +383,8 @@ public abstract class AbstractGrid extends NetworkObject {
             return;
         }
 
-        if (itemStack == null || itemStack.getType() == Material.AIR) {
+        // 点击被禁取的展示项时也要保留光标上原有的物品。
+        if (itemStack == null || itemStack.getType() == Material.AIR || GridItemRequest.blocksWithdrawal(itemStack)) {
             return;
         }
 

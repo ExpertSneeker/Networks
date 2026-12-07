@@ -47,6 +47,9 @@ public interface BaseGrid {
                 });
 
                 Action storeCursor = Action.of(Keys.newKey("store-cursor"), (player, s, i, a, menu) -> {
+                    if (GridItemRequest.blocksWithdrawal(i)) {
+                        return ActionResult.of(MultiActionHandle.BREAK, false);
+                    }
                     NodeDefinition definition = NetworkStorage.getNode(menu.getLocation());
                     if (definition == null || definition.getNode() == null)
                         return ActionResult.of(MultiActionHandle.CONTINUE, false);
