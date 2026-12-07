@@ -107,6 +107,11 @@ public abstract class AbstractGridNewStyle extends AbstractGrid implements Keybi
     @Override
     public void addToInventory(
         Player player, NodeDefinition definition, GridItemRequest request, BlockMenu menu) {
+        // 潜影盒、收纳袋不能存回网络：背包没有空位时不取，避免取出后掉在地上
+        if (StackUtils.isContentContainer(request.getItemStack())
+            && InventoryUtil.firstEmpty(player.getInventory().getStorageContents()) == -1) {
+            return;
+        }
         InventoryUtil.give(player, definition.getNode().getRoot().getItemStack(menu.getLocation(), request));
     }
 

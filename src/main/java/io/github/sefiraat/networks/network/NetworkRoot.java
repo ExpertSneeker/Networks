@@ -1483,6 +1483,18 @@ public class NetworkRoot extends NetworkNode {
         }
     }
 
+    /**
+     * 槽位型存储（网络单元、合成机输出、贪婪方块）的取货匹配。
+     * 玩家在网格点选潜影盒或收纳袋时，按完整组件精确匹配该件实物；
+     * 其余请求（含自动化）及计数型存储仍沿用 {@link StackUtils#itemsMatch} 对容器的拒绝。
+     */
+    private static boolean slotItemMatches(ItemRequest request, ItemStack slotItem, @Nullable MatchOption option) {
+        if (request instanceof GridItemRequest && StackUtils.isContentContainer(request.getItemStack())) {
+            return StackUtils.containerExactMatch(request.getItemStack(), slotItem);
+        }
+        return StackUtils.itemsMatch(request, slotItem, option);
+    }
+
     public @Nullable ItemStack getItemStack(@Nullable Location accessor, ItemRequest request) {
         return getItemStack(accessor, request, null);
     }
@@ -1753,7 +1765,7 @@ public class NetworkRoot extends NetworkNode {
                     final ItemStack itemStack = blockMenu.getItemInSlot(slot);
                     if (itemStack == null
                         || itemStack.getType() == Material.AIR
-                        || !StackUtils.itemsMatch(request, itemStack, option)) {
+                        || !slotItemMatches(request, itemStack, option)) {
                         continue;
                     }
 
@@ -1795,7 +1807,7 @@ public class NetworkRoot extends NetworkNode {
                     final ItemStack itemStack = blockMenu.getItemInSlot(slot);
                     if (itemStack == null
                         || itemStack.getType() == Material.AIR
-                        || !StackUtils.itemsMatch(request, itemStack, option)) {
+                        || !slotItemMatches(request, itemStack, option)) {
                         continue;
                     }
 
@@ -1831,7 +1843,7 @@ public class NetworkRoot extends NetworkNode {
                     final ItemStack itemStack = blockMenu.getItemInSlot(slot);
                     if (itemStack == null
                         || itemStack.getType() == Material.AIR
-                        || !StackUtils.itemsMatch(request, itemStack, option)) {
+                        || !slotItemMatches(request, itemStack, option)) {
                         continue;
                     }
 
@@ -1867,7 +1879,7 @@ public class NetworkRoot extends NetworkNode {
                 final ItemStack itemStack = blockMenu.getItemInSlot(slots[0]);
                 if (itemStack == null
                     || itemStack.getType() == Material.AIR
-                    || !StackUtils.itemsMatch(request, itemStack, option)) {
+                    || !slotItemMatches(request, itemStack, option)) {
                     continue;
                 }
 

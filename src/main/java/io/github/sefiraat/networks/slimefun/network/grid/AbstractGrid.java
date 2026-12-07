@@ -426,6 +426,12 @@ public abstract class AbstractGrid extends NetworkObject {
     @SuppressWarnings({"deprecation", "unused"})
     private void addToInventory(
         Player player, NodeDefinition definition, GridItemRequest request, ClickAction action, Screen screen) {
+        // 潜影盒、收纳袋不能存回网络：背包没有空位时不取，避免取出后无处安放
+        if (StackUtils.isContentContainer(request.getItemStack())
+            && InventoryUtil.firstEmpty(player.getInventory().getStorageContents()) == -1) {
+            return;
+        }
+
         ItemStack received = definition.getNode().getRoot().getItemStack(screen.getLocation(), request);
 
         if (received == null) {
@@ -435,6 +441,10 @@ public abstract class AbstractGrid extends NetworkObject {
         InventoryUtil.addItem(player, received);
         if (received.getAmount() > 0) {
             definition.getNode().getRoot().addItemStack(screen.getLocation(), received);
+        }
+        if (received.getAmount() > 0) {
+            // 网络拒收的余量交还玩家（放不下则掉落在脚下），不让物品消失
+            InventoryUtil.give(player, received);
         }
     }
 

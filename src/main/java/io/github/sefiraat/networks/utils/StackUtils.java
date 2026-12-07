@@ -780,6 +780,24 @@ public class StackUtils {
             || isBundle(itemStack.getType());
     }
 
+    /** 潜影盒与收纳袋：带内容物的容器，上游禁止进入计数型存储（防止内容不同的容器被合并计数而复制）。 */
+    public static boolean isContentContainer(@Nullable ItemStack itemStack) {
+        return itemStack != null
+            && (Tag.SHULKER_BOXES.isTagged(itemStack.getType()) || isBundle(itemStack.getType()));
+    }
+
+    /**
+     * 网格从槽位型存储取容器时使用：类型与全部数据组件（含内容物、名称、说明）完全一致才算同一件，
+     * 不比较数量。槽位型存储逐件保存真实物品，取出的就是该槽物品本身，不经过计数合并。
+     */
+    public static boolean containerExactMatch(@Nullable ItemStack expected, @Nullable ItemStack actual) {
+        return expected != null
+            && actual != null
+            && isContentContainer(expected)
+            && actual.getType() == expected.getType()
+            && actual.isSimilar(expected);
+    }
+
     private static boolean isBundle(Material material) {
         return material == Material.BUNDLE
             || IS_1_21_3 && (
