@@ -7,6 +7,7 @@ import com.balugaq.netex.api.helpers.Icon;
 import com.balugaq.netex.utils.Debug;
 import com.balugaq.netex.utils.Lang;
 import com.balugaq.netex.utils.LineOperationUtil;
+import com.balugaq.netex.utils.SlimefunFurnaceBulk;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import com.ytdd9527.networksexpansion.api.cell.CellnetText;
 import com.ytdd9527.networksexpansion.api.cell.LineState;
@@ -46,6 +47,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.inventory.FurnaceInventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -276,6 +278,14 @@ public abstract class AbstractChainMachine extends NetworkObject {
                         state.targetSignatures.put(direction, signatures);
                     }
                     for (int i = 0; i < grabTargets.size(); i++) {
+                        BlockMenu target = grabTargets.get(i);
+                        FurnaceInventory furnace = SlimefunFurnaceBulk.of(target);
+                        if (furnace != null) {
+                            // 带缓冲的 Slimefun 熔炉：成品藏在机器缓冲里，签名看不到变化，必须按 Slimefun 货运方式逐轮取
+                            acceptedTotal += LineOperationUtil.grabFurnaceBulk(
+                                menu.getLocation(), root, target, furnace, mode, Integer.MAX_VALUE);
+                            continue;
+                        }
                         batchTargets.add(grabTargets.get(i));
                         batchSigArrays.add(signatures);
                         batchSigIndexes.add(grabIndexes.get(i));
