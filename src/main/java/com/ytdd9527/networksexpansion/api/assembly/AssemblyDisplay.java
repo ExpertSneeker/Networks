@@ -26,12 +26,20 @@ public final class AssemblyDisplay {
         @NotNull MachineState state,
         @Nullable NetworkRoot root) {
         boolean hasRoot = root != null;
+        long inputs = state.buffer.total(-1, AssemblyBuffer.Kind.INPUT);
+        long products = state.buffer.total(-1, AssemblyBuffer.Kind.PRODUCT);
         if (state.lastStatusEnabled != null && state.lastStatusHadRoot != null
             && state.lastStatusEnabled == state.enabled
-            && state.lastStatusHadRoot == hasRoot) {
+            && state.lastStatusHadRoot == hasRoot && state.displayInputs == inputs
+            && state.displayProducts == products && state.displayThrottle == state.throttled
+            && state.displayOutputThrottle == state.outputThrottled) {
             return;
         }
-        refreshStatusIcon(blockMenu, state.enabled, root);
+        state.displayInputs = inputs;
+        state.displayProducts = products;
+        state.displayThrottle = state.throttled;
+        state.displayOutputThrottle = state.outputThrottled;
+        refreshStatusIcon(blockMenu, state, root);
         state.lastStatusEnabled = state.enabled;
         state.lastStatusHadRoot = hasRoot;
     }
@@ -41,14 +49,8 @@ public final class AssemblyDisplay {
         @NotNull MachineState state,
         @Nullable NetworkRoot root,
         @Nullable CachedSnapshot snapshot) {
-        if (state.lastStatusEnabled == null || state.lastStatusHadRoot == null
-            || state.lastStatusEnabled != state.enabled
-            || state.lastStatusHadRoot != (root != null)) {
-            refreshStatusIcon(blockMenu, state.enabled, root);
-            state.lastStatusEnabled = state.enabled;
-            state.lastStatusHadRoot = root != null;
-        }
-        refreshTaskRows(blockMenu, state, snapshot);
+        refreshIdleStatusIcon(blockMenu, state, root);
+        refreshTaskRows(blockMenu, state, root, snapshot);
         if (state.lastToggleEnabled == null || state.lastToggleEnabled != state.enabled) {
             refreshToggleIcon(blockMenu, state.enabled);
             state.lastToggleEnabled = state.enabled;
@@ -57,16 +59,27 @@ public final class AssemblyDisplay {
 
     private static void refreshStatusIcon(
             @NotNull BlockMenu blockMenu,
-            boolean enabled,
+            @NotNull MachineState state,
             @Nullable NetworkRoot root) {
         ItemStack display = new ItemStack(Material.OBSERVER);
         display.editMeta(meta -> {
             meta.setDisplayName(Lang.getString(CellnetText.ASSEMBLY_STATUS_NAME));
             List<String> lore = new ArrayList<>();
-            if (enabled) {
+            if (state.quarantined) {
+                lore.add(Lang.getString(CellnetText.ASSEMBLY_AUDIT));
+            } else if (state.enabled) {
                 lore.add(Lang.getString(CellnetText.ASSEMBLY_STATUS_PHASE, Lang.getString(root == null
                     ? CellnetText.ASSEMBLY_PHASE_NO_NETWORK
                     : CellnetText.ASSEMBLY_PHASE_ACTIVE)));
+            } else {
+                lore.add(Lang.getString(CellnetText.ASSEMBLY_PAUSED));
+            }
+            addQueue(lore, state.displayInputs, state.displayProducts);
+            if (state.enabled && root != null && state.throttled) {
+                lore.add(Lang.getString(CellnetText.ASSEMBLY_THROTTLED));
+            }
+            if (state.enabled && root != null && state.outputThrottled) {
+                lore.add(Lang.getString(CellnetText.ASSEMBLY_OUTPUT_THROTTLED));
             }
             meta.setLore(lore);
         });
@@ -74,9 +87,16 @@ public final class AssemblyDisplay {
         blockMenu.replaceExistingItem(AssemblyDrive.STATUS_SLOT, display);
     }
 
+    private static void addQueue(List<String> lore, long inputs, long products) {
+        if (inputs > 0) lore.add(Lang.getString(CellnetText.ASSEMBLY_RAW, NumberFormat.formatNumber(inputs)));
+        if (products > 0) lore.add(Lang.getString(CellnetText.ASSEMBLY_PENDING, NumberFormat.formatNumber(products)));
+        if (inputs > 0 || products > 0) lore.add(Lang.getString(CellnetText.ASSEMBLY_WAITING));
+    }
+
     private static void refreshTaskRows(
             @NotNull BlockMenu blockMenu,
             @NotNull MachineState state,
+            @Nullable NetworkRoot root,
             @Nullable CachedSnapshot snapshot) {
         for (int i = 0; i < AssemblyDrive.RECIPE_SLOTS.length; i++) {
             int slot = AssemblyDrive.RECIPE_SLOTS[i];
@@ -87,7 +107,13 @@ public final class AssemblyDisplay {
             long mode = hasLine ? state.cachedMode[i] : AssemblyDrive.MODE_CONTINUOUS;
             long remaining = hasLine ? state.cachedRemaining[i] : 0L;
             long keep = hasLine && mode == AssemblyDrive.MODE_REPLENISH ? state.cachedKeep[i] : 0L;
-            long lineCrafted = Math.max(0L, state.craftedSince[i]);
+            long inputs = state.buffer.total(i, AssemblyBuffer.Kind.INPUT);
+            long products = state.buffer.total(i, AssemblyBuffer.Kind.PRODUCT);
+            long detached = inputs + products == 0 ? 0 : state.buffer.detached(i, hasLine
+                ? AssemblyBuffer.Origin.of(i, state.recipeInstance[i], AssemblyRound.cardToken(blueprint)) : null);
+            int reason = state.quarantined ? 3 : state.saturated[i] ? 2 : state.starved[i] ? 1 : 0;
+            long lineCrafted = root == null || recipe == null ? 0
+                : AssemblyBuffer.outstanding(root.getNodePosition(), recipe.outputExactKey());
             long craftedSig = mode == AssemblyDrive.MODE_REPLENISH && keep > 0L && snapshot != null ? lineCrafted : 0L;
             int gear = hasLine ? state.cachedGear[i] : 1;
             boolean blocked = recipe != null && state.blocked[i];
@@ -108,13 +134,31 @@ public final class AssemblyDisplay {
                 && cache.keep == keep
                 && cache.crafted == craftedSig
                 && cache.gear == gear
+                && cache.inputs == inputs && cache.products == products && cache.detached == detached
+                && cache.reason == reason
                 && cache.blocked == blocked) {
                 continue;
             }
 
             ItemStack display = empty
-                ? Icon.ASSEMBLY_TASK_EMPTY
+                ? Icon.ASSEMBLY_TASK_EMPTY.clone()
                 : buildTaskRowIcon(recipe, mode, target, remaining, keep, lineCrafted, gear, blocked, snapshot);
+            if (reason != 0 || inputs != 0 || products != 0) {
+                display.editMeta(meta -> {
+                    List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+                    if (reason != 0) lore.add(Lang.getString(reason == 3 ? CellnetText.ASSEMBLY_AUDIT
+                        : reason == 2 ? CellnetText.ASSEMBLY_SATURATED : CellnetText.ASSEMBLY_STARVED));
+                    addQueue(lore, inputs, products);
+                    if (detached > 0) {
+                        lore.add(Lang.getString(CellnetText.ASSEMBLY_DETACHED, NumberFormat.formatNumber(detached)));
+                    }
+                    meta.setLore(lore);
+                });
+            }
+            cache.inputs = inputs;
+            cache.products = products;
+            cache.detached = detached;
+            cache.reason = reason;
             GhostItems.mark(display);
             blockMenu.replaceExistingItem(AssemblyDrive.TASK_DISPLAY_SLOTS[i], display);
             cache.recipe = recipe;
@@ -171,7 +215,7 @@ public final class AssemblyDisplay {
             }
             lore.add(Lang.getString(CellnetText.ASSEMBLY_TASK_HINT));
             if (mode == AssemblyDrive.MODE_REPLENISH && keep > 0L && snapshot != null) {
-                long stock = AssemblyRound.snapshotStock(snapshot, recipe.outputExactKey()) + lineCrafted;
+                long stock = BatchAllocation.addStock(AssemblyRound.snapshotStock(snapshot, recipe.outputExactKey()), lineCrafted);
                 String status = Lang.getString(stock >= keep
                     ? CellnetText.ASSEMBLY_TASK_REPLENISH_OK
                     : CellnetText.ASSEMBLY_TASK_REPLENISH_DOING);

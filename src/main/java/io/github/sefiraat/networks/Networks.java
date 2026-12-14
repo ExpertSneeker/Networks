@@ -1,6 +1,7 @@
 package io.github.sefiraat.networks;
 
 import com.balugaq.bim.BIMLoader;
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyJournal;
 import com.balugaq.netex.api.algorithm.ID;
 import com.balugaq.netex.api.data.ItemFlowRecord;
 import com.balugaq.netex.api.enums.MinecraftVersion;
@@ -274,6 +275,7 @@ public class Networks extends JavaPlugin implements SlimefunAddon {
             }
             queryQueue.scheduleAbort();
         }
+        AssemblyJournal.close();
         getLogger().info(getLocalizationService().getString("messages.shutdown.saved-all-data"));
         getLogger().info(getLocalizationService().getString("messages.shutdown.disabled-successfully"));
     }

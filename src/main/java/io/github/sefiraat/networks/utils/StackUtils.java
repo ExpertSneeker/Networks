@@ -1,5 +1,6 @@
 package io.github.sefiraat.networks.utils;
 
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyTransfer;
 import com.balugaq.netex.api.enums.MinecraftVersion;
 import com.balugaq.netex.utils.PlatformUtil;
 import com.ytdd9527.networksexpansion.utils.itemstacks.ItemStackUtil;
@@ -187,7 +188,7 @@ public class StackUtils {
             return false;
         }
 
-        if (Networks.getConfigManager().useBukkitItemComparison()) {
+        if (AssemblyTransfer.active() || Networks.getConfigManager().useBukkitItemComparison()) {
             return itemStack.isSimilar(cache.getItemStack());
         }
 

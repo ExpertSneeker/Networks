@@ -5,8 +5,28 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 public final class MachineState {
+    AssemblyBuffer buffer = new AssemblyBuffer();
+    AssemblyJournal journal;
+    final String[] recipeInstance = new String[AssemblyDrive.RECIPE_SLOTS.length];
+    final StringBuilder receipt = new StringBuilder();
+    final Object[] slotTickets = new Object[AssemblyDrive.RECIPE_SLOTS.length];
+    final boolean[] starved = new boolean[AssemblyDrive.RECIPE_SLOTS.length];
+    final boolean[] saturated = new boolean[AssemblyDrive.RECIPE_SLOTS.length];
+    long changes;
+    boolean ready;
+    boolean quarantined;
+    boolean throttled;
+    boolean outputThrottled;
+    long displayInputs = -1L;
+    long displayProducts = -1L;
+
+    public boolean available() {
+        return ready && !quarantined;
+    }
+
     public final boolean[] blocked = new boolean[AssemblyDrive.RECIPE_SLOTS.length];
-    public final long[] craftedSince = new long[AssemblyDrive.RECIPE_SLOTS.length];
+    boolean displayThrottle;
+    boolean displayOutputThrottle;
     public final long[] nextProbeAt = new long[AssemblyDrive.RECIPE_SLOTS.length];
     public final long[] cachedMode = new long[AssemblyDrive.RECIPE_SLOTS.length];
     public final long[] cachedTarget = new long[AssemblyDrive.RECIPE_SLOTS.length];

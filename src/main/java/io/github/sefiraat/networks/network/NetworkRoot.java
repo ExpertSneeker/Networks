@@ -1,5 +1,6 @@
 package io.github.sefiraat.networks.network;
 
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyTransfer;
 import com.balugaq.netex.api.data.ItemContainer;
 import com.balugaq.netex.api.data.ItemFlowRecord;
 import com.balugaq.netex.api.data.StorageUnitData;
@@ -1055,11 +1056,12 @@ public class NetworkRoot extends NetworkNode {
                 total += Math.max(0L, barrel.getLimit() - barrel.getAmount());
             } else if (Networks.getSupportedPluginManager().isTsingshanTechnology() && barrel instanceof TsingshanBarrel) {
                 total += Math.max(0L, barrel.getLimit() - barrel.getAmount());
-            } else if (Networks.getSupportedPluginManager().isFluffyMachines() && barrel instanceof FluffyBarrel) {
+            } else if (Networks.getSupportedPluginManager().isFluffyMachines() && barrel instanceof FluffyBarrel fluffy) {
                 // 蓬松桶：深层库存靠自身 tick 从输入槽搬运，瞬间可输入的只有输入槽空位
                 final BlockMenu menu = StorageCacheUtils.getMenu(barrel.getLocation());
                 if (menu == null) continue;
-                total += slotRoomOf(menu, barrel.getInputSlot(), itemStack);
+                long slots = slotRoomOf(menu, barrel.getInputSlot(), itemStack);
+                total += AssemblyTransfer.active() ? Math.min(slots, fluffy.assemblyHeadroom(menu, itemStack)) : slots;
             }
         }
 
@@ -1078,7 +1080,8 @@ public class NetworkRoot extends NetworkNode {
 
         if (!getInputAbleCellDriveMenus().isEmpty()) {
             final DriveStorage.CapacityProbe probe = CellDrive.getStorage().probeReceive(
-                driveCache, getInputAbleCellDriveMenus(), new ItemKey(itemStack), Long.MAX_VALUE);
+                driveCache, getInputAbleCellDriveMenus(),
+                AssemblyTransfer.active() ? ItemKey.exact(itemStack) : new ItemKey(itemStack), Long.MAX_VALUE);
             total += probe.capacity();
         }
 
@@ -2750,6 +2753,8 @@ public class NetworkRoot extends NetworkNode {
     }
 
     public void addTransportInputMiss(@Nullable Location accessor) {
+        // The drive backs off per lot. One rejected item must not throttle all nine lines.
+        if (AssemblyTransfer.active()) return;
         if (accessor == null) return;
         transportMissInputHistory.merge(accessor, 1, (a, b) -> {
             if (a + b > transportMissThreshold) {
@@ -2762,6 +2767,7 @@ public class NetworkRoot extends NetworkNode {
     }
 
     public void addTransportOutputMiss(@Nullable Location accessor) {
+        if (AssemblyTransfer.active()) return;
         if (accessor == null) return;
         transportMissOutputHistory.merge(accessor, 1, (a, b) -> {
             if (a + b > transportMissThreshold) {

@@ -18,7 +18,6 @@ import com.ytdd9527.networksexpansion.implementation.items.assembly.core.SmartCo
 import com.ytdd9527.networksexpansion.utils.Limits;
 import com.ytdd9527.networksexpansion.utils.NetworkUtil;
 import io.github.sefiraat.networks.NetworkStorage;
-import io.github.sefiraat.networks.Networks;
 import io.github.sefiraat.networks.network.NetworkRoot;
 import io.github.sefiraat.networks.network.NodeDefinition;
 import io.github.sefiraat.networks.network.NodeType;
@@ -39,7 +38,6 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Arrays;
 import java.util.List;
 
 public class AssemblyDrive extends SpecialSlimefunItem {
@@ -95,24 +93,29 @@ public class AssemblyDrive extends SpecialSlimefunItem {
 
             @Override
             public void tick(@NotNull Block b, SlimefunItem item, SlimefunBlockData data) {
-                tickBody(b);
+                tickBody(b, data);
             }
 
-            private void tickBody(@NotNull Block b) {
+            private void tickBody(@NotNull Block b, SlimefunBlockData data) {
                 Location location = b.getLocation();
-                ensureNetworkNode(location);
-                MachineState state = AssemblyRound.runtimeState(location).machineState;
-                if (state == null || state.nextRun > System.currentTimeMillis()) {
+                DriveRuntimeState runtime = AssemblyRound.RUNTIME_STATES.get(location);
+                MachineState state = runtime == null ? null : runtime.machineState;
+                if (state == null) {
+                    // Slimefun can retain the BlockMenu across an unload without invoking newInstance
+                    // on reload. Rebind that exact live menu, never a stale ticket's replacement.
+                    Scheduling.runTask(() -> restoreCachedMenu(location, data));
+                    return;
+                }
+                if (state.nextRun > System.currentTimeMillis()) {
                     return;
                 }
                 state.nextRun = System.currentTimeMillis() + AssemblyRound.MIN_INTERVAL_MS;
                 Scheduling.runTask(() -> {
-                    BlockMenu blockMenu = StorageCacheUtils.getMenu(location);
-                    if (blockMenu != null) {
+                    if (!location.isChunkLoaded() || StorageCacheUtils.getBlock(location) != data) return;
+                    BlockMenu blockMenu = data.getBlockMenu();
+                    if (blockMenu != null && AssemblyRound.current(blockMenu, state)) {
+                        ensureNetworkNode(location);
                         tickMain(location, blockMenu, state);
-                    } else {
-                        AssemblyRound.RUNTIME_STATES.remove(location);
-                        AssemblyRound.ACTIVE_DRIVES.remove(location);
                     }
                 });
             }
@@ -140,50 +143,30 @@ public class AssemblyDrive extends SpecialSlimefunItem {
         AssemblyMenu.createPreset(this);
     }
 
+    private static void restoreCachedMenu(Location location, SlimefunBlockData expected) {
+        if (!location.isChunkLoaded() || StorageCacheUtils.getBlock(location) != expected
+                || !expected.isDataLoaded() || expected.isPendingRemove()
+                || !(StorageCacheUtils.getSfItem(location) instanceof AssemblyDrive)) return;
+        DriveRuntimeState current = AssemblyRound.RUNTIME_STATES.get(location);
+        if (current != null && current.machineState != null) return;
+        BlockMenu menu = expected.getBlockMenu();
+        if (menu == null || !location.equals(menu.getLocation())) return;
+        ensureNetworkNode(location);
+        menu.getPreset().newInstance(menu, location.getBlock());
+    }
+
     private static void tickMain(
             @NotNull Location location,
             @NotNull BlockMenu blockMenu,
             @NotNull MachineState state) {
-        NetworkRoot root = state.enabled ? NetworkUtil.findRoot(location) : null;
-        boolean viewer = blockMenu.hasViewer();
-        boolean active = false;
-        if (root != null) {
-            if (!AssemblyRound.flushPendingOutputs(root, location)) {
-                state.nextRun = System.currentTimeMillis() + AssemblyRound.BACKOFF_INTERVAL_MS;
-                if (viewer) {
-                    AssemblyDisplay.refreshDisplays(blockMenu, state, root, null);
-                } else {
-                    AssemblyDisplay.refreshIdleStatusIcon(blockMenu, state, root);
-                }
-                return;
-            }
-            CachedSnapshot snapshot = null;
-            if (viewer || state.needsStockSnapshot) {
-                CachedSnapshot cached = state.snapshot;
-                if (cached == null || cached.expiresAtMs() <= System.currentTimeMillis()) {
-                    snapshot = AssemblyRound.sharedSnapshot(root);
-                    state.snapshot = snapshot;
-                    Arrays.fill(state.craftedSince, 0L);
-                } else {
-                    snapshot = cached;
-                }
-            }
-            if (Networks.getConfigManager().isAssemblyBatchFetch()) {
-                active |= AssemblyRound.craftRound(blockMenu, root, snapshot, state);
-            } else {
-                for (int i = 0; i < RECIPE_SLOTS.length; i++) {
-                    active |= AssemblyRound.craftSlot(blockMenu, root, i, snapshot, state);
-                }
-            }
-            if (viewer) {
-                AssemblyDisplay.refreshDisplays(blockMenu, state, root, snapshot);
-            } else {
-                AssemblyDisplay.refreshIdleStatusIcon(blockMenu, state, root);
-            }
-        } else if (viewer) {
-            AssemblyDisplay.refreshDisplays(blockMenu, state, null, null);
+        NetworkRoot root = NetworkStorage.getRoot(location);
+        boolean active = AssemblyRound.tick(blockMenu, state, root);
+        if (blockMenu.hasViewer()) {
+            CachedSnapshot snapshot = root == null ? null : AssemblyRound.sharedSnapshot(root);
+            state.snapshot = snapshot;
+            AssemblyDisplay.refreshDisplays(blockMenu, state, root, snapshot);
         } else {
-            AssemblyDisplay.refreshIdleStatusIcon(blockMenu, state, null);
+            AssemblyDisplay.refreshIdleStatusIcon(blockMenu, state, root);
         }
         state.nextRun = System.currentTimeMillis()
             + (active ? AssemblyRound.MIN_INTERVAL_MS : AssemblyRound.BACKOFF_INTERVAL_MS);
@@ -209,19 +192,17 @@ public class AssemblyDrive extends SpecialSlimefunItem {
 
     private static void onAssemblyBreak(@NotNull BlockBreakEvent event) {
         Location location = event.getBlock().getLocation();
-        NetworkRoot root = NetworkUtil.findRoot(location);
-        NetworkStorage.removeNode(location);
-        NetworkUtil.invalidate(location);
         BlockMenu blockMenu = StorageCacheUtils.getMenu(location);
-        if (blockMenu == null) {
+        DriveRuntimeState runtime = AssemblyRound.RUNTIME_STATES.get(location);
+        if (event.isCancelled() || blockMenu == null || runtime == null || runtime.machineState == null
+                || !AssemblyRound.retire(blockMenu, runtime.machineState)) {
             event.setCancelled(true);
+            event.getPlayer().sendMessage(Lang.getString(CellnetText.ASSEMBLY_BREAK_HELD));
             return;
         }
-        DriveRuntimeState removed = AssemblyRound.RUNTIME_STATES.remove(location);
-        AssemblyRound.ACTIVE_DRIVES.remove(location);
-        if (removed != null) {
-            AssemblyRound.dropPending(location, root, removed.pendingOutputs);
-        }
+        AssemblyRound.release(location);
+        NetworkStorage.removeNode(location);
+        NetworkUtil.invalidate(location);
         DriveOwnership.clearOwnerCache(location);
         for (int slot : RECIPE_SLOTS) {
             ItemStack item = blockMenu.getItemInSlot(slot);

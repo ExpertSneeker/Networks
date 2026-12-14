@@ -14,5 +14,9 @@ public final class RowDisplay {
     public int gear;
     public boolean blocked;
     public boolean empty;
+    public long products;
+    public long inputs;
+    public long detached;
+    public int reason;
     public @Nullable ItemStack icon;
 }

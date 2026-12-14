@@ -1,5 +1,6 @@
 package com.ytdd9527.networksexpansion.api.cell;
 
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyTransfer;
 import com.ytdd9527.networksexpansion.api.storage.CellStorageDatabase;
 import com.ytdd9527.networksexpansion.utils.ItemHashMap;
 import com.ytdd9527.networksexpansion.utils.ItemKey;
@@ -240,7 +241,7 @@ public class CellLedger {
         if (BulkCellSale.locked(uuid)) return false;
         Long existing = storage.getKey(key);
         if (existing != null) {
-            if (voidExcessUnits.contains(key)) {
+            if (voidExcessUnits.contains(key) && !AssemblyTransfer.active()) {
                 return true;
             }
             return existing < perTypeLimit;
@@ -268,7 +269,8 @@ public class CellLedger {
         if (BulkCellSale.locked(uuid)) return 0;
         long existing = storage.getOrDefault(key, 0L);
         if (existing > 0) {
-            if (voidExcessUnits.contains(key)) {
+            // A successful assembly receipt must represent stored items, never discarded overflow.
+            if (voidExcessUnits.contains(key) && !AssemblyTransfer.active()) {
                 topUp(key, existing, amount);
                 return amount;
             }

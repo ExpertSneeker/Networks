@@ -66,7 +66,7 @@ public final class AssemblyMonitorBridge {
                 ? (state != null ? state.cachedKeep[i]
                     : BlueprintMeta.getMetaLong(blueprint, Keys.CRAFT_KEEP, 0L))
                 : 0L;
-            boolean blocked = state != null && state.blocked[i];
+            boolean blocked = state != null && (state.blocked[i] || state.saturated[i] || state.quarantined);
             lines.add(new MonitorLine(recipe.output().clone(), mode, gear, remaining, keep, blocked,
                 mode == AssemblyDrive.MODE_PLAN && target > 0L));
         }
@@ -155,7 +155,7 @@ public final class AssemblyMonitorBridge {
     public static void cycleLineFromMonitor(@NotNull Player player, @NotNull Location location, int index) {
         BlockMenu menu = StorageCacheUtils.getMenu(location);
         MachineState state = AssemblyRound.runtimeState(location).machineState;
-        if (menu == null || state == null || index < 0 || index >= AssemblyDrive.RECIPE_SLOTS.length) {
+        if (menu == null || state == null || !state.available() || index < 0 || index >= AssemblyDrive.RECIPE_SLOTS.length) {
             return;
         }
         if (!DriveOwnership.bypasses(player) && !DriveOwnership.isOwnerOrWhitelisted(player, location)) {
@@ -192,7 +192,7 @@ public final class AssemblyMonitorBridge {
     public static void changeGearFromMonitor(@NotNull Player player, @NotNull Location location, int index, int delta) {
         BlockMenu menu = StorageCacheUtils.getMenu(location);
         MachineState state = AssemblyRound.runtimeState(location).machineState;
-        if (menu == null || state == null || index < 0 || index >= AssemblyDrive.RECIPE_SLOTS.length) {
+        if (menu == null || state == null || !state.available() || index < 0 || index >= AssemblyDrive.RECIPE_SLOTS.length) {
             return;
         }
         if (!DriveOwnership.bypasses(player) && !DriveOwnership.isOwnerOrWhitelisted(player, location)) {
@@ -264,9 +264,11 @@ public final class AssemblyMonitorBridge {
         if (blueprint == null || blueprint.getType().isAir() || !AssemblyRound.isAcceptableRecipeItem(blueprint)) {
             return;
         }
+        MachineState current = AssemblyRound.runtimeState(menu.getLocation()).machineState;
+        if (current == null || !current.available()) return;
         boolean replaced = ChatInput.request(player,
             ChatInput.InputType.TARGET,
-            new ChatInput.TargetContext(menu.getLocation().clone(), blueprintSlot, keep));
+            new ChatInput.TargetContext(menu.getLocation().clone(), blueprintSlot, keep, current.slotTickets[rowIndex]));
         if (replaced) {
             player.sendMessage(Lang.getString(CellnetText.INPUT_PREVIOUS_CANCELLED));
         }
@@ -275,11 +277,15 @@ public final class AssemblyMonitorBridge {
             : CellnetText.INPUT_TARGET_HINT));
     }
 
-    public static void handleTargetInput(@NotNull Location location, int slot, long target, boolean keep) {
+    public static void handleTargetInput(@NotNull Location location, int slot, long target,
+                                         boolean keep, @NotNull Object ticket) {
         BlockMenu menu = StorageCacheUtils.getMenu(location);
         if (menu == null) {
             return;
         }
+        MachineState current = AssemblyRound.runtimeState(location).machineState;
+        int index = CellSlotUI.indexOf(AssemblyDrive.RECIPE_SLOTS, slot);
+        if (current == null || !current.available() || index < 0 || current.slotTickets[index] != ticket) return;
         ItemStack blueprint = menu.getItemInSlot(slot);
         if (blueprint == null || blueprint.getType().isAir() || !AssemblyRound.isAcceptableRecipeItem(blueprint)) {
             for (var human : menu.getInventory().getViewers()) {

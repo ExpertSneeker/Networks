@@ -19,6 +19,18 @@ public final class CellnetText {
     public static final String ASSEMBLY_SMART_SLOT_NO_CORE = "messages.cellnet.assembly.smart_slot_no_core";
     public static final String ASSEMBLY_SLOTS_CLEARED = "messages.cellnet.assembly.slots_cleared";
     public static final String ASSEMBLY_STATUS_NAME = "messages.cellnet.assembly.status_name";
+    public static final String ASSEMBLY_AUDIT_LOG = "messages.cellnet.assembly.audit_log";
+    public static final String ASSEMBLY_AUDIT = "messages.cellnet.assembly.audit";
+    public static final String ASSEMBLY_BREAK_HELD = "messages.cellnet.assembly.break_held";
+    public static final String ASSEMBLY_THROTTLED = "messages.cellnet.assembly.throttled";
+    public static final String ASSEMBLY_OUTPUT_THROTTLED = "messages.cellnet.assembly.output_throttled";
+    public static final String ASSEMBLY_PAUSED = "messages.cellnet.assembly.paused";
+    public static final String ASSEMBLY_RAW = "messages.cellnet.assembly.raw";
+    public static final String ASSEMBLY_PENDING = "messages.cellnet.assembly.pending";
+    public static final String ASSEMBLY_DETACHED = "messages.cellnet.assembly.detached";
+    public static final String ASSEMBLY_SATURATED = "messages.cellnet.assembly.saturated";
+    public static final String ASSEMBLY_STARVED = "messages.cellnet.assembly.starved";
+    public static final String ASSEMBLY_WAITING = "messages.cellnet.assembly.waiting";
     public static final String ASSEMBLY_STATUS_PHASE = "messages.cellnet.assembly.status_phase";
     public static final String ASSEMBLY_SWITCH_OFF = "messages.cellnet.assembly.switch_off";
     public static final String ASSEMBLY_SWITCH_ON = "messages.cellnet.assembly.switch_on";
@@ -26,7 +38,7 @@ public final class CellnetText {
     public static final String ASSEMBLY_TARGET_SLOT_LOST = "messages.cellnet.assembly.target_slot_lost";
     public static final String ASSEMBLY_TASK_AVAILABLE = "messages.cellnet.assembly.task_available";
     public static final String ASSEMBLY_TASK_AVAILABLE_INFINITE = "messages.cellnet.assembly.task_available_infinite";
-    public static final String ASSEMBLY_TASK_BLOCKED = "messages.cellnet.assembly.task_blocked";
+    public static final String ASSEMBLY_TASK_BLOCKED = "messages.cellnet.assembly.lane_wait";
     public static final String ASSEMBLY_TASK_CONTINUOUS = "messages.cellnet.assembly.task_continuous";
     public static final String ASSEMBLY_TASK_GEAR = "messages.cellnet.assembly.task_gear";
     public static final String ASSEMBLY_TASK_GEAR_MAX_NOTE = "messages.cellnet.assembly.task_gear_max_note";

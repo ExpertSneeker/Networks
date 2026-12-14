@@ -18,7 +18,7 @@ public final class ChatInput {
         MONITOR, DRIVE_BROWSER, CELL_MENU, CELL_CLEANER, CELL_CONVERTER, DRIVE_MANAGER
     }
 
-    public record TargetContext(@NotNull Location location, int blueprintSlot, boolean keep) {
+    public record TargetContext(@NotNull Location location, int blueprintSlot, boolean keep, @NotNull Object ticket) {
     }
 
     public record DriveNameContext(@NotNull Location location) {

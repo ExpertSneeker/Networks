@@ -1,5 +1,6 @@
 package com.ytdd9527.networksexpansion.api.drive;
 
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyTransfer;
 import com.balugaq.netex.utils.Debug;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import com.ytdd9527.networksexpansion.api.cell.CellAcceptRules;
@@ -61,6 +62,7 @@ public class DriveStorage {
 
     @NotNull
     private static ItemKey getKey(@NotNull ItemStack itemStack) {
+        if (AssemblyTransfer.active()) return ItemKey.exact(itemStack);
         if (itemStack.hasItemMeta()) {
             final SlimefunItem sfItem = SlimefunItem.getByItem(itemStack);
             if (sfItem != null && !(sfItem instanceof DistinctiveItem)) {
@@ -73,6 +75,7 @@ public class DriveStorage {
 
     @NotNull
     private static ItemKey cachedKey(@NotNull ItemStack itemStack) {
+        if (AssemblyTransfer.active()) return ItemKey.exact(itemStack);
         final ItemKey cached = REQUEST_KEY_CACHE.get(itemStack);
         if (cached != null) {
             return cached;
@@ -256,6 +259,13 @@ public class DriveStorage {
         }
     }
 
+    private static boolean losesMetadataOnReload(ItemStack template) {
+        // ItemKeyTplIdBridge and CellLedger restore canonical Slimefun identities. Never route
+        // a distinct assembly refund into a cell that would silently normalise it on restart.
+        // Other recipients, including ordinary menu cells, can still accept the original stack.
+        return AssemblyTransfer.active() && template.hasItemMeta() && !new ItemKey(template).matches(template);
+    }
+
     private static long pushSingleEntry(
             @NotNull List<CellHandle> cells,
             boolean voidActive,
@@ -268,7 +278,7 @@ public class DriveStorage {
             return remaining;
         }
 
-        if (template.getType().isAir()) {
+        if (template.getType().isAir() || losesMetadataOnReload(template)) {
             return remaining;
         }
 
@@ -567,6 +577,9 @@ public class DriveStorage {
             @NotNull Collection<BlockMenu> menus,
             @NotNull ItemKey key,
             long amount) {
+        if (AssemblyTransfer.active() && losesMetadataOnReload(key.getItemStack())) {
+            return new CapacityProbe(0L, false);
+        }
         FlatView view = getFlatView(cache, menus, DriveViewRole.INPUT);
         long total = 0L;
         for (CellHandle cell : view.cells) {

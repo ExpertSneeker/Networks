@@ -1,5 +1,6 @@
 package io.github.sefiraat.networks;
 
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyRound;
 import io.github.sefiraat.networks.network.NetworkNode;
 import io.github.sefiraat.networks.network.NetworkRoot;
 import io.github.sefiraat.networks.network.NodeDefinition;
@@ -85,6 +86,7 @@ public class NetworkStorage {
             clone = new HashSet<>(locations);
         }
         for (Location location : clone) {
+            if (AssemblyRound.ACTIVE_DRIVES.contains(location)) AssemblyRound.release(location);
             removeNode(location);
         }
         synchronized (ALL_NETWORK_OBJECTS_BY_CHUNK) {

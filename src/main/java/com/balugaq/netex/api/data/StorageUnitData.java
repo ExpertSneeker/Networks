@@ -1,5 +1,6 @@
 package com.balugaq.netex.api.data;
 
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyTransfer;
 import com.balugaq.netex.api.enums.StorageUnitType;
 import com.ytdd9527.networksexpansion.implementation.machines.unit.NetworksDrawer;
 import com.ytdd9527.networksexpansion.utils.databases.DataStorage;
@@ -425,7 +426,7 @@ public class StorageUnitData {
         @Nullable Location accessor, ItemStack item, int amount, boolean contentLocked, boolean force) {
         if (BulkDrawerReservations.reserved(id)) return 0;
         int add = 0;
-        boolean isVoidExcess = NetworksDrawer.isVoidExcess(getLastLocation());
+        boolean isVoidExcess = !AssemblyTransfer.active() && NetworksDrawer.isVoidExcess(getLastLocation());
         List<ItemContainer> stored = getStoredItems();
 
         Map<Integer, Integer> m = getPersistentAccessHistory(accessor);

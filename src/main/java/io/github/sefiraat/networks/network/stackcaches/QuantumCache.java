@@ -1,5 +1,6 @@
 package io.github.sefiraat.networks.network.stackcaches;
 
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyTransfer;
 import com.balugaq.netex.utils.Lang;
 import lombok.Getter;
 import lombok.Setter;
@@ -88,7 +89,7 @@ public class QuantumCache extends ItemStackCache {
         long total = this.amount + (long) amount;
         if (total > this.limit) {
             this.amount = this.limit;
-            if (!this.voidExcess) {
+            if (!this.voidExcess || AssemblyTransfer.active()) {
                 return (int) (total - this.limit);
             }
         } else {

@@ -129,7 +129,7 @@ public class ChatInputListener implements Listener {
             if (!player.isOnline()) {
                 return;
             }
-            AssemblyMonitorBridge.handleTargetInput(finalLocation, finalSlot, target, finalKeep);
+            AssemblyMonitorBridge.handleTargetInput(finalLocation, finalSlot, target, finalKeep, targetContext.ticket());
         });
     }
 

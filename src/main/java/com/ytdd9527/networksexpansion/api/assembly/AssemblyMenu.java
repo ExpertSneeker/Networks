@@ -2,6 +2,7 @@ package com.ytdd9527.networksexpansion.api.assembly;
 
 import com.balugaq.netex.api.helpers.Icon;
 import com.balugaq.netex.utils.Lang;
+import com.balugaq.netex.utils.Scheduling;
 import com.ytdd9527.networksexpansion.api.cell.CellSlotUI;
 import com.ytdd9527.networksexpansion.api.cell.CellnetText;
 import com.ytdd9527.networksexpansion.api.drive.DriveOwnership;
@@ -59,11 +60,9 @@ public class AssemblyMenu {
             @Override
             public void newInstance(@NotNull BlockMenu menu, @NotNull Block block) {
                 DriveRuntimeState rs = AssemblyRound.runtimeState(block.getLocation());
-                if (rs.machineState == null) {
-                    rs.machineState = new MachineState();
-                    rs.machineState.enabled = AssemblyDrive.isEnabled(block.getLocation());
-                }
-                MachineState state = rs.machineState;
+                MachineState previous = rs.machineState;
+                MachineState state = new MachineState();
+                state.enabled = AssemblyDrive.isEnabled(block.getLocation());
                 for (int slot : AssemblyDrive.RECIPE_SLOTS) {
                     ItemStack existing = menu.getItemInSlot(slot);
                     if (existing == null || existing.getType().isAir()) {
@@ -79,7 +78,12 @@ public class AssemblyMenu {
                 for (int i = 0; i < AssemblyDrive.RECIPE_SLOTS.length; i++) {
                     AssemblyRound.updateStockFlag(state, i, menu.getItemInSlot(AssemblyDrive.RECIPE_SLOTS[i]));
                 }
+                rs.machineState = state;
                 AssemblyRound.ACTIVE_DRIVES.add(block.getLocation());
+                Scheduling.runTask(() -> {
+                    if (previous != null) AssemblyRound.release(previous);
+                    AssemblyRound.attach(menu, state);
+                });
                 setupHandlers(menu, block.getLocation(), state);
                 Arrays.fill(state.rowDisplays, null);
                 state.lastStatusEnabled = null;
@@ -103,20 +107,21 @@ public class AssemblyMenu {
 
         for (int slot : AssemblyDrive.RECIPE_SLOTS) {
             menu.addMenuClickHandler(slot, (player, s, clicked, action) -> {
-                handleRecipeSlotClick(player, menu, state, s);
+                if (AssemblyRound.attach(menu, state)) handleRecipeSlotClick(player, menu, state, s);
                 return false;
             });
         }
 
         menu.replaceExistingItem(AssemblyDrive.CLEAR_SLOT, buildClearSlotsButton());
         menu.addMenuClickHandler(AssemblyDrive.CLEAR_SLOT, (player, slot, clicked, action) -> {
-            clearRecipeSlots(player, menu, state);
+            if (AssemblyRound.attach(menu, state)) clearRecipeSlots(player, menu, state);
             return false;
         });
 
         for (int i = 0; i < AssemblyDrive.TASK_DISPLAY_SLOTS.length; i++) {
             final int row = i;
             menu.addMenuClickHandler(AssemblyDrive.TASK_DISPLAY_SLOTS[row], (player, slot, clicked, action) -> {
+                if (!AssemblyRound.attach(menu, state)) return false;
                 handleTaskRowClick(player, menu, state, row, action.isRightClicked(), action.isShiftClicked());
                 AssemblyDisplay.refreshDisplays(menu, state, NetworkUtil.findRoot(location), null);
                 return false;
@@ -124,6 +129,8 @@ public class AssemblyMenu {
         }
 
         menu.addMenuClickHandler(AssemblyDrive.TOGGLE_SLOT, (player, slot, clicked, action) -> {
+            if (!AssemblyRound.attach(menu, state)) return false;
+            state.changes++;
             boolean newValue = !AssemblyDrive.isEnabled(location);
             AssemblyDrive.setEnabled(location, newValue);
             state.enabled = newValue;
@@ -135,6 +142,7 @@ public class AssemblyMenu {
         });
 
         menu.addMenuClickHandler(AssemblyDrive.UPGRADE_SLOT, (player, slot, clicked, action) -> {
+            if (!AssemblyRound.attach(menu, state)) return false;
             handleCoreSlotClick(player, menu, location, state, AssemblyDrive.UPGRADE_SLOT,
                 Icon.ASSEMBLY_UPGRADE_SLOT, OverclockCore::isOverclockCore,
                 CellnetText.ASSEMBLY_UPGRADE_INVALID);
@@ -142,7 +150,7 @@ public class AssemblyMenu {
         });
 
         menu.addMenuClickHandler(AssemblyDrive.SMART_SLOT, (player, slot, clicked, action) -> {
-            handleSmartSlotClick(player, menu, location, state);
+            if (AssemblyRound.attach(menu, state)) handleSmartSlotClick(player, menu, location, state);
             return false;
         });
 
@@ -248,6 +256,7 @@ public class AssemblyMenu {
         for (int i = 0; i < AssemblyDrive.RECIPE_SLOTS.length; i++) {
             ItemStack item = menu.getItemInSlot(AssemblyDrive.RECIPE_SLOTS[i]);
             if (item != null && !item.getType().isAir() && !AssemblyRound.isSlotMarker(item)) {
+                AssemblyRound.changeCard(state, i);
                 menu.replaceExistingItem(AssemblyDrive.RECIPE_SLOTS[i], null);
                 ItemStackUtil.giveOrDropItem(player, item);
             }
@@ -267,6 +276,7 @@ public class AssemblyMenu {
                 player.sendMessage(Lang.getString(CellnetText.ASSEMBLY_BLUEPRINT_INVALID));
                 return;
             }
+            AssemblyRound.changeCard(state, slot - AssemblyDrive.RECIPE_SLOTS[0]);
             if (slotHasCard) {
                 menu.replaceExistingItem(slot, null);
                 ItemStackUtil.giveOrDropItem(player, slotItem);
@@ -278,6 +288,7 @@ public class AssemblyMenu {
             return;
         }
         if (slotHasCard) {
+            AssemblyRound.changeCard(state, slot - AssemblyDrive.RECIPE_SLOTS[0]);
             menu.replaceExistingItem(slot, buildSlotMarker());
             player.setItemOnCursor(slotItem);
             AssemblyRound.updateStockFlag(state, CellSlotUI.indexOf(AssemblyDrive.RECIPE_SLOTS, slot), null);
