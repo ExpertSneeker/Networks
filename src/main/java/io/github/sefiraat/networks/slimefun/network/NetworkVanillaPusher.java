@@ -5,6 +5,7 @@ import com.balugaq.netex.api.enums.MinecraftVersion;
 import com.balugaq.netex.api.interfaces.SoftCellBannable;
 import com.balugaq.netex.utils.InventoryUtil;
 import com.balugaq.netex.utils.Lang;
+import com.balugaq.netex.utils.SlimefunFurnaceBulk;
 import com.bgsoftware.wildchests.api.WildChestsAPI;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.sefiraat.networks.NetworkStorage;
@@ -138,6 +139,11 @@ public class NetworkVanillaPusher extends NetworkDirectional implements SoftCell
         sendDebugMessage(block.getLocation(), String.format(Lang.getString("messages.debug.ischest"), isChest));
 
         if (inventory instanceof FurnaceInventory furnace) {
+            // 此处直接写入原生格，不经过链式货运的 VanillaInventoryWrapper。
+            var data = StorageCacheUtils.getBlock(targetBlock.getLocation());
+            if (data != null && SlimefunFurnaceBulk.isSoulGenerator(data.getSfId())) {
+                return;
+            }
             handleFurnace(blockMenu, stack, furnace);
         } else if (inventory instanceof BrewerInventory brewer) {
             handleBrewingStand(blockMenu, stack, brewer);

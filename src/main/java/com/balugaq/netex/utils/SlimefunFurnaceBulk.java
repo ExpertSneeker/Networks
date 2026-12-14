@@ -40,7 +40,15 @@ public final class SlimefunFurnaceBulk {
         if (!(wrapper.toInventory() instanceof FurnaceInventory furnace)) {
             return null;
         }
-        return StorageCacheUtils.hasBlock(menu.getLocation()) ? furnace : null;
+        var data = StorageCacheUtils.getBlock(menu.getLocation());
+        return data != null && !isSoulGenerator(data.getSfId()) ? furnace : null;
+    }
+
+    /** 魂灵熔炉是无物品栏的发电机。按已登记 ID 判断，不按外观或显示名猜测。 */
+    public static boolean isSoulGenerator(@Nullable String id) {
+        return "COREAGES_SOUL_FURNACE_1".equals(id)
+            || "COREAGES_SOUL_FURNACE_2".equals(id)
+            || "COREAGES_SOUL_FURNACE_3".equals(id);
     }
 
     /** 模式里的数量是“本次最多搬多少”的那几种，才按轮重复；其余模式（定量保留、点对点、虚空、只填空格）保持单次。 */
