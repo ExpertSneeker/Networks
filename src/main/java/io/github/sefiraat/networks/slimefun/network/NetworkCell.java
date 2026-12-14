@@ -1,6 +1,7 @@
 package io.github.sefiraat.networks.slimefun.network;
 
 import com.balugaq.netex.utils.RootWriteLock;
+import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.sefiraat.networks.network.NodeType;
 import io.github.sefiraat.networks.slimefun.NetworkSlimefunItems;
@@ -10,6 +11,7 @@ import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction;
 import lombok.Setter;
+import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset;
 import me.mrCookieSlime.Slimefun.api.item_transport.ItemTransportFlow;
 import org.bukkit.Location;
@@ -51,8 +53,19 @@ public class NetworkCell extends NetworkObject {
     public static boolean isSaleReserved(Location location) {
         var data = StorageCacheUtils.getBlock(location);
         if (data == null || !data.isDataLoaded()) return true;
+        return hasBulkOrder(data);
+    }
+
+    private static boolean hasBulkOrder(SlimefunBlockData data) {
         String order = data.getData(BULK_ORDER);
         return order != null && !order.isEmpty();
+    }
+
+    /** Final validation for one cell read under RootWriteLock. Replacement must invalidate the read. */
+    public static boolean isReservedOrDetached(@NotNull BlockMenu menu, @NotNull SlimefunBlockData expected) {
+        var active = StorageCacheUtils.getBlock(menu.getLocation());
+        return active == null || active != expected || !active.isDataLoaded() || active.isPendingRemove()
+            || active.getBlockMenu() != menu || hasBulkOrder(active);
     }
 
     @Override

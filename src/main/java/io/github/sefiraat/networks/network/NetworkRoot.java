@@ -1763,7 +1763,7 @@ public class NetworkRoot extends NetworkNode {
 
             // Cells
             for (BlockMenu blockMenu : getCellMenus()) {
-                if (isFakeCell(blockMenu)) continue;
+                if (cellUnavailable(blockMenu, request, option)) continue;
                 for (int slot : CELL_AVAILABLE_SLOTS) {
                     final ItemStack itemStack = blockMenu.getItemInSlot(slot);
                     if (itemStack == null
@@ -2829,6 +2829,21 @@ public class NetworkRoot extends NetworkNode {
 
     public static boolean isRealCell(Location location) {
         return StorageCacheUtils.getSfItem(location) instanceof NetworkCell;
+    }
+
+    // Inside the existing write lock only. Never cache a menu, an order or a miss across requests.
+    private static boolean cellUnavailable(BlockMenu menu, ItemRequest request, @Nullable MatchOption option) {
+        if (option != null || request.getClass() != ItemRequest.class || menu.getClass() != BlockMenu.class) {
+            return isFakeCell(menu);
+        }
+        final var data = StorageCacheUtils.getBlock(menu.getLocation());
+        if (data == null || data.isPendingRemove()) return true;
+        // Preserve the old lazy load path and any side effects for an unloaded cell.
+        if (!data.isDataLoaded()) return isFakeCell(menu);
+        // SlimefunBlockData retains an immutable sfId. Re-read the live identity after validation.
+        return !(SlimefunItem.getById(data.getSfId()) instanceof NetworkCell cell)
+            || !menu.getPreset().getID().equals(cell.getId())
+            || NetworkCell.isReservedOrDetached(menu, data);
     }
 
     private <K, V> HashMap<V, K> reverseMap(Map<K, V> map) {
