@@ -1,5 +1,7 @@
 package com.balugaq.netex.api.data;
 
+import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
+
 import com.balugaq.netex.api.enums.MinecraftVersion;
 import com.bgsoftware.wildchests.api.WildChestsAPI;
 import io.github.sefiraat.networks.Networks;
@@ -100,10 +102,23 @@ public class VanillaInventoryWrapper extends BlockMenu {
             }
         }
 
-        else if (inv instanceof FurnaceInventory) {
+        else if (inv instanceof FurnaceInventory furnace) {
             if (flow == ItemTransportFlow.WITHDRAW) {
                 return new int[]{2}; // result slot
             } else {
+                if (blockState.getLocation() != null && StorageCacheUtils.hasBlock(blockState.getLocation())) {
+                    // 原版熔炉外形的 Slimefun 机器（如远古熔炉）：与 Slimefun 货运一样，原料只进原料格、纯燃料只进燃料格，
+                    // 不让原料卡住燃料格，也不让燃料占住原料格。可烧又可熔的物品保持原顺序。
+                    boolean fuel = itemStack.getType().isFuel();
+                    boolean smeltable = furnace.canSmelt(itemStack);
+                    if (!fuel) {
+                        return new int[]{0};
+                    }
+                    if (!smeltable) {
+                        return new int[]{1};
+                    }
+                    return new int[]{1, 0};
+                }
                 if (itemStack.getType().isFuel()) {
                     return new int[]{1, 0}; // fuel and smelting slot
                 } else {

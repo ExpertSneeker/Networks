@@ -14,14 +14,17 @@ import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import lombok.experimental.UtilityClass;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
 import me.mrCookieSlime.Slimefun.api.item_transport.ItemTransportFlow;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
+import org.bukkit.inventory.FurnaceInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -204,6 +207,56 @@ public class LineOperationUtil {
      * @param limitQuantity the max amount to transport
      */
     public static void grabItem(
+        @NotNull Location accessor,
+        @NotNull NetworkRoot root,
+        @NotNull BlockMenu blockMenu,
+        @NotNull TransportMode transportMode,
+        int limitQuantity) {
+        final FurnaceInventory furnace = bulkFurnace(blockMenu, transportMode);
+        if (furnace != null) {
+            grabFurnaceBulk(accessor, root, blockMenu, furnace, transportMode, limitQuantity);
+            return;
+        }
+        grabItemOnce(accessor, root, blockMenu, transportMode, limitQuantity);
+    }
+
+    private static @Nullable FurnaceInventory bulkFurnace(@NotNull BlockMenu blockMenu, @NotNull TransportMode mode) {
+        if (!SlimefunFurnaceBulk.quotaMode(mode) || !Bukkit.isPrimaryThread()) {
+            return null;
+        }
+        return SlimefunFurnaceBulk.of(blockMenu);
+    }
+
+    /**
+     * 远古熔炉这类带缓冲的 Slimefun 熔炉：每轮先发 Slimefun 的取货事件（机器借此把成品缓冲补进成品格），
+     * 再做一次原来的抓取；抓不到或网络收不下就停。总量不超过 limitQuantity。
+     *
+     * @return 实际取走的数量
+     */
+    public static long grabFurnaceBulk(
+        @NotNull Location accessor,
+        @NotNull NetworkRoot root,
+        @NotNull BlockMenu blockMenu,
+        @NotNull FurnaceInventory furnace,
+        @NotNull TransportMode transportMode,
+        int limitQuantity) {
+        long total = 0;
+        for (int round = 0; round < SlimefunFurnaceBulk.MAX_ROUNDS && total < limitQuantity; round++) {
+            final boolean announced = SlimefunFurnaceBulk.announce(false, furnace);
+            final long before = SlimefunFurnaceBulk.result(furnace);
+            final int remaining = (int) Math.min(Integer.MAX_VALUE, limitQuantity - total);
+            grabItemOnce(accessor, root, blockMenu, transportMode, remaining);
+            final long taken = before - SlimefunFurnaceBulk.result(furnace);
+            total += Math.max(0, taken);
+            // 被取消（与修复前一样只搬这一次）、没取到、或这格没取空（网络收不下 / 达到配额）都停
+            if (!announced || taken <= 0 || taken < before) {
+                break;
+            }
+        }
+        return total;
+    }
+
+    private static void grabItemOnce(
         @NotNull Location accessor,
         @NotNull NetworkRoot root,
         @NotNull BlockMenu blockMenu,
@@ -459,6 +512,56 @@ public class LineOperationUtil {
     }
 
     public static void pushItem(
+        @NotNull Location accessor,
+        @NotNull NetworkRoot root,
+        @NotNull BlockMenu blockMenu,
+        @NotNull ItemStack template,
+        int itemIndex,
+        @NotNull TransportMode transportMode,
+        int limitQuantity,
+        @NotNull ItemRequest itemRequest) {
+        final FurnaceInventory furnace = bulkFurnace(blockMenu, transportMode);
+        if (furnace == null) {
+            pushItemOnce(accessor, root, blockMenu, template, itemIndex, transportMode, limitQuantity, itemRequest);
+            return;
+        }
+        pushFurnaceBulk(accessor, root, blockMenu, furnace, template, itemIndex, transportMode, limitQuantity, itemRequest);
+    }
+
+    /**
+     * 远古熔炉这类带缓冲的 Slimefun 熔炉：每轮先发 Slimefun 的放货事件（机器借此把原料格收进原料缓冲腾出位置），
+     * 再按原来的规则推一次（仍以原生格的堆叠上限计空位）；推不进就停。总量不超过 limitQuantity。
+     *
+     * @return 实际推入的数量
+     */
+    public static long pushFurnaceBulk(
+        @NotNull Location accessor,
+        @NotNull NetworkRoot root,
+        @NotNull BlockMenu blockMenu,
+        @NotNull FurnaceInventory furnace,
+        @NotNull ItemStack template,
+        int itemIndex,
+        @NotNull TransportMode transportMode,
+        int limitQuantity,
+        @NotNull ItemRequest itemRequest) {
+        final int maxStack = itemRequest.getAmount();
+        long total = 0;
+        for (int round = 0; round < SlimefunFurnaceBulk.MAX_ROUNDS && total < limitQuantity; round++) {
+            final boolean announced = SlimefunFurnaceBulk.announce(true, furnace);
+            final long before = SlimefunFurnaceBulk.count(furnace, template, 0, 1);
+            final int remaining = (int) Math.min(Integer.MAX_VALUE, limitQuantity - total);
+            itemRequest.setAmount(maxStack);
+            pushItemOnce(accessor, root, blockMenu, template, itemIndex, transportMode, remaining, itemRequest);
+            final long pushed = SlimefunFurnaceBulk.count(furnace, template, 0, 1) - before;
+            total += Math.max(0, pushed);
+            if (!announced || pushed <= 0) {
+                break;
+            }
+        }
+        return total;
+    }
+
+    private static void pushItemOnce(
         @NotNull Location accessor,
         @NotNull NetworkRoot root,
         @NotNull BlockMenu blockMenu,
