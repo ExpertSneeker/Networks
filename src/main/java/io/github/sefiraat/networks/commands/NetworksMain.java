@@ -9,6 +9,7 @@ import com.balugaq.netex.utils.Lang;
 import com.balugaq.netex.utils.MapUtil;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
+import com.ytdd9527.networksexpansion.api.assembly.AssemblyReview;
 import com.ytdd9527.networksexpansion.core.items.Blueprint;
 import com.ytdd9527.networksexpansion.core.services.CollectService;
 import com.ytdd9527.networksexpansion.implementation.machines.converter.CellQuantumConverter;
@@ -466,6 +467,15 @@ public class NetworksMain implements TabExecutor {
             return true;
         }
 
+        if (args[0].equalsIgnoreCase("assembly")) {
+            if (sender.isOp() || sender.hasPermission("networks.admin")) {
+                AssemblyReview.command(sender, args);
+            } else {
+                sender.sendMessage(getErrorMessage(ErrorType.NO_PERMISSION));
+            }
+            return true;
+        }
+
         // Player only
         if (sender instanceof Player player) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -862,6 +872,7 @@ public class NetworksMain implements TabExecutor {
             case 1 -> {
                 return List.of(
                     "addStorageItem",
+                    "assembly",
                     "celltoQuantum",
                     "unbind",
                     "fillQuantum",
@@ -878,6 +889,7 @@ public class NetworksMain implements TabExecutor {
             case 2 -> {
                 return switch (args[0].toLowerCase(Locale.ROOT)) {
                     // case "help", "updateitem" -> List.of();
+                    case "assembly" -> List.of("list", "inspect", "release");
                     case "getstorageitem" -> List.of("<slot>");
                     case "fillquantum", "addstorageitem", "reducestorageitem", "setquantum" -> List.of("<amount>");
                     case "fixblueprint" -> List.of("<keyInMeta>");

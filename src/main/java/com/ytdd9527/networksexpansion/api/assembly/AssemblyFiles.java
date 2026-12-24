@@ -152,11 +152,21 @@ final class AssemblyFiles {
         return false;
     }
 
-    Checkpoint load(Address address, String marker) throws IOException {
+    record Unsealed(Checkpoint state, UUID epoch) {
+        String token() {
+            return digest((state.marker() + ":" + epoch).getBytes(StandardCharsets.UTF_8)).substring(0, 12);
+        }
+    }
+
+    private void requireSettled(Address address) throws IOException {
         if (!Files.notExists(file(address, "intent")) || !Files.notExists(file(address, "next"))
                 || !Files.notExists(file(address, "review"))) {
             throw new IOException("ambiguous transfer");
         }
+    }
+
+    Checkpoint load(Address address, String marker) throws IOException {
+        requireSettled(address);
         Path file = file(address, "state");
         boolean blank = marker == null || marker.isEmpty();
         if (Files.notExists(file)) {
@@ -178,5 +188,51 @@ final class AssemblyFiles {
             throw new IOException("foreign instance or stale revision");
         }
         return result;
+    }
+
+    /**
+     * Accepts exactly one fault: an intact, committed ledger of this very block whose session never sealed.
+     * Anything ambiguous, damaged, foreign, retired or stale stays quarantined.
+     */
+    Unsealed inspect(Address address, String marker) throws IOException {
+        requireSettled(address);
+        if (marker == null || marker.isEmpty()) throw new IOException("missing marker");
+        String[] parts = read(file(address, "state")).split("\n", 2);
+        String[] header = parts[0].split("\t", -1);
+        if (parts.length != 2 || header.length != 6 || !header[0].equals(FORMAT)
+                || !header[1].equals("COMMIT") || !header[3].equals(address.key())) throw new IOException("foreign ledger");
+        UUID epoch = UUID.fromString(header[2]);
+        if (epoch.equals(session) || !Files.notExists(seal(epoch))) throw new IOException("not an unsealed session");
+        Checkpoint state = new Checkpoint(UUID.fromString(header[4]), Long.parseLong(header[5]), parts[1]);
+        if (state.revision() <= 0 || !state.marker().equals(marker)) {
+            throw new IOException("foreign instance or stale revision");
+        }
+        return new Unsealed(state, epoch);
+    }
+
+    /**
+     * Moves one reviewed ledger into the current session. Balance, revision and marker do not change.
+     * The original bytes are kept outside the ledger directory first. A crash midway leaves .next,
+     * which keeps the machine quarantined.
+     */
+    void release(Address address, String marker, String token) throws IOException {
+        Unsealed reviewed = inspect(address, marker);
+        if (!reviewed.token().equals(token)) throw new IOException("review is out of date");
+        byte[] original = Files.readAllBytes(file(address, "state"));
+        Path archive = dir.resolveSibling(dir.getFileName() + "-released");
+        Files.createDirectories(archive);
+        Path copy = archive.resolve(address.key() + "." + reviewed.epoch() + "." + reviewed.state().revision() + ".state");
+        if (Files.notExists(copy)) {
+            try (FileChannel out = FileChannel.open(copy, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                ByteBuffer buffer = ByteBuffer.wrap(original);
+                while (buffer.hasRemaining()) out.write(buffer);
+                out.force(true);
+            }
+        }
+        if (!java.util.Arrays.equals(original, Files.readAllBytes(copy))) throw new IOException("archive differs");
+        if (!inspect(address, marker).equals(reviewed)) throw new IOException("ledger changed");
+        Path next = file(address, "next");
+        create(next, encode("COMMIT", address, reviewed.state()));
+        Files.move(next, file(address, "state"), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 }

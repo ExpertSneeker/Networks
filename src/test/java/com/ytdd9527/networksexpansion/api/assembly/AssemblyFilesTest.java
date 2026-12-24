@@ -183,4 +183,91 @@ class AssemblyFilesTest {
         Files.copy(dir.resolve(address.key() + ".state"), dir.resolve(other.key() + ".state"));
         assertThrows(IOException.class, () -> f.load(other, first.marker()));
     }
+
+    private Path stateFile() {
+        return dir.resolve(address.key() + ".state");
+    }
+
+    private AssemblyFiles unsealed() throws IOException {
+        AssemblyFiles old = start();
+        old.prepare(address, first);
+        old.commit(address, first, false);
+        return old;
+    }
+
+    @Test
+    void reviewAdoptsOnlyTheExactUnsealedLedgerAndKeepsTheOriginal() throws IOException {
+        dir = dir.resolve("assembly-v1");
+        unsealed();
+        byte[] original = Files.readAllBytes(stateFile());
+        AssemblyFiles now = start();
+        assertThrows(IOException.class, () -> now.load(address, first.marker()));
+        var review = now.inspect(address, first.marker());
+        assertEquals(first, review.state());
+        assertArrayEquals(original, Files.readAllBytes(stateFile()));
+        assertThrows(IOException.class, () -> now.release(address, first.marker(), "000000000000"));
+        assertArrayEquals(original, Files.readAllBytes(stateFile()));
+        now.release(address, first.marker(), review.token());
+        assertEquals(first, now.load(address, first.marker()));
+        try (var kept = Files.list(dir.resolveSibling("assembly-v1-released"))) {
+            Path[] files = kept.toArray(Path[]::new);
+            assertEquals(1, files.length);
+            assertArrayEquals(original, Files.readAllBytes(files[0]));
+        }
+        assertThrows(IOException.class, () -> now.release(address, first.marker(), review.token()));
+        now.prepareChecked(address, next, first.marker());
+        now.commit(address, next, false);
+        assertThrows(IOException.class, () -> start().load(address, next.marker()));
+        now.seal();
+        assertEquals(next, start().load(address, next.marker()));
+    }
+
+    @Test
+    void reviewRefusesEveryOtherFault() throws IOException {
+        dir = dir.resolve("assembly-v1");
+        AssemblyFiles old = unsealed();
+        AssemblyFiles now = start();
+        assertThrows(IOException.class, () -> old.inspect(address, first.marker()));
+        assertThrows(IOException.class, () -> now.inspect(address, null));
+        assertThrows(IOException.class, () -> now.inspect(address, next.marker()));
+        for (String suffix : new String[] {"intent", "next", "review"}) {
+            Path fence = dir.resolve(address.key() + "." + suffix);
+            Files.writeString(fence, "unresolved");
+            assertThrows(IOException.class, () -> now.inspect(address, first.marker()));
+            assertEquals("unresolved", Files.readString(fence));
+            Files.delete(fence);
+        }
+        byte[] good = Files.readAllBytes(stateFile());
+        byte[] bad = good.clone();
+        bad[bad.length - 2] ^= 1;
+        Files.write(stateFile(), bad);
+        assertThrows(IOException.class, () -> now.inspect(address, first.marker()));
+        Files.delete(stateFile());
+        assertThrows(IOException.class, () -> now.inspect(address, first.marker()));
+        Files.write(stateFile(), good);
+        assertNotNull(now.inspect(address, first.marker()));
+        old.seal();
+        assertThrows(IOException.class, () -> now.inspect(address, first.marker()));
+    }
+
+    @Test
+    void reviewRefusesRetiredLedgerAndConflictingArchive() throws IOException {
+        dir = dir.resolve("assembly-v1");
+        unsealed();
+        AssemblyFiles now = start();
+        var review = now.inspect(address, first.marker());
+        Path archive = dir.resolveSibling("assembly-v1-released");
+        Files.createDirectories(archive);
+        Path copy = archive.resolve(address.key() + "." + review.epoch() + ".1.state");
+        Files.writeString(copy, "someone else");
+        byte[] before = Files.readAllBytes(stateFile());
+        assertThrows(IOException.class, () -> now.release(address, first.marker(), review.token()));
+        assertArrayEquals(before, Files.readAllBytes(stateFile()));
+        assertEquals("someone else", Files.readString(copy));
+        Files.delete(stateFile());
+        AssemblyFiles other = start();
+        other.prepare(address, first);
+        other.commit(address, first, true);
+        assertThrows(IOException.class, () -> now.inspect(address, first.marker()));
+    }
 }

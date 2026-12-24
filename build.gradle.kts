@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.ytdd9527.networksexpansion"
-version = "2.1.140-coreages.shulker.2.cell-read.1.assembly.2.chainbulk.2.smartgrid.1"
+version = "2.1.140-coreages.shulker.2.cell-read.1.assembly.2.chainbulk.2.smartgrid.1.assemblyreview.1"
 
 java {
     toolchain {

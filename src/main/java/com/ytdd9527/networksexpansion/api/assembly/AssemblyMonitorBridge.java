@@ -155,11 +155,15 @@ public final class AssemblyMonitorBridge {
     public static void cycleLineFromMonitor(@NotNull Player player, @NotNull Location location, int index) {
         BlockMenu menu = StorageCacheUtils.getMenu(location);
         MachineState state = AssemblyRound.runtimeState(location).machineState;
-        if (menu == null || state == null || !state.available() || index < 0 || index >= AssemblyDrive.RECIPE_SLOTS.length) {
+        if (menu == null || state == null || index < 0 || index >= AssemblyDrive.RECIPE_SLOTS.length) {
             return;
         }
         if (!DriveOwnership.bypasses(player) && !DriveOwnership.isOwnerOrWhitelisted(player, location)) {
             player.sendMessage(Lang.getString(CellnetText.MONITOR_NO_PERMISSION));
+            return;
+        }
+        if (!state.available()) {
+            if (state.quarantined) player.sendMessage(Lang.getString(CellnetText.ASSEMBLY_AUDIT));
             return;
         }
         ItemStack blueprint = menu.getItemInSlot(AssemblyDrive.RECIPE_SLOTS[index]);
@@ -192,11 +196,15 @@ public final class AssemblyMonitorBridge {
     public static void changeGearFromMonitor(@NotNull Player player, @NotNull Location location, int index, int delta) {
         BlockMenu menu = StorageCacheUtils.getMenu(location);
         MachineState state = AssemblyRound.runtimeState(location).machineState;
-        if (menu == null || state == null || !state.available() || index < 0 || index >= AssemblyDrive.RECIPE_SLOTS.length) {
+        if (menu == null || state == null || index < 0 || index >= AssemblyDrive.RECIPE_SLOTS.length) {
             return;
         }
         if (!DriveOwnership.bypasses(player) && !DriveOwnership.isOwnerOrWhitelisted(player, location)) {
             player.sendMessage(Lang.getString(CellnetText.MONITOR_NO_PERMISSION));
+            return;
+        }
+        if (!state.available()) {
+            if (state.quarantined) player.sendMessage(Lang.getString(CellnetText.ASSEMBLY_AUDIT));
             return;
         }
         ItemStack blueprint = menu.getItemInSlot(AssemblyDrive.RECIPE_SLOTS[index]);
@@ -265,7 +273,10 @@ public final class AssemblyMonitorBridge {
             return;
         }
         MachineState current = AssemblyRound.runtimeState(menu.getLocation()).machineState;
-        if (current == null || !current.available()) return;
+        if (current == null || !current.available()) {
+            if (current != null && current.quarantined) player.sendMessage(Lang.getString(CellnetText.ASSEMBLY_AUDIT));
+            return;
+        }
         boolean replaced = ChatInput.request(player,
             ChatInput.InputType.TARGET,
             new ChatInput.TargetContext(menu.getLocation().clone(), blueprintSlot, keep, current.slotTickets[rowIndex]));

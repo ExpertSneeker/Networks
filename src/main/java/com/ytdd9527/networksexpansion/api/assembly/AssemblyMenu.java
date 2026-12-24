@@ -102,26 +102,32 @@ public class AssemblyMenu {
         }
     }
 
+    private static boolean usable(@NotNull Player player, @NotNull BlockMenu menu, @NotNull MachineState state) {
+        if (AssemblyRound.attach(menu, state)) return true;
+        if (state.quarantined) player.sendMessage(Lang.getString(CellnetText.ASSEMBLY_AUDIT));
+        return false;
+    }
+
     private static void setupHandlers(@NotNull BlockMenu menu, @NotNull Location location, @NotNull MachineState state) {
         menu.addMenuClickHandler(AssemblyDrive.STATUS_SLOT, (p, s, i, a) -> false);
 
         for (int slot : AssemblyDrive.RECIPE_SLOTS) {
             menu.addMenuClickHandler(slot, (player, s, clicked, action) -> {
-                if (AssemblyRound.attach(menu, state)) handleRecipeSlotClick(player, menu, state, s);
+                if (usable(player, menu, state)) handleRecipeSlotClick(player, menu, state, s);
                 return false;
             });
         }
 
         menu.replaceExistingItem(AssemblyDrive.CLEAR_SLOT, buildClearSlotsButton());
         menu.addMenuClickHandler(AssemblyDrive.CLEAR_SLOT, (player, slot, clicked, action) -> {
-            if (AssemblyRound.attach(menu, state)) clearRecipeSlots(player, menu, state);
+            if (usable(player, menu, state)) clearRecipeSlots(player, menu, state);
             return false;
         });
 
         for (int i = 0; i < AssemblyDrive.TASK_DISPLAY_SLOTS.length; i++) {
             final int row = i;
             menu.addMenuClickHandler(AssemblyDrive.TASK_DISPLAY_SLOTS[row], (player, slot, clicked, action) -> {
-                if (!AssemblyRound.attach(menu, state)) return false;
+                if (!usable(player, menu, state)) return false;
                 handleTaskRowClick(player, menu, state, row, action.isRightClicked(), action.isShiftClicked());
                 AssemblyDisplay.refreshDisplays(menu, state, NetworkUtil.findRoot(location), null);
                 return false;
@@ -129,7 +135,7 @@ public class AssemblyMenu {
         }
 
         menu.addMenuClickHandler(AssemblyDrive.TOGGLE_SLOT, (player, slot, clicked, action) -> {
-            if (!AssemblyRound.attach(menu, state)) return false;
+            if (!usable(player, menu, state)) return false;
             state.changes++;
             boolean newValue = !AssemblyDrive.isEnabled(location);
             AssemblyDrive.setEnabled(location, newValue);
@@ -142,7 +148,7 @@ public class AssemblyMenu {
         });
 
         menu.addMenuClickHandler(AssemblyDrive.UPGRADE_SLOT, (player, slot, clicked, action) -> {
-            if (!AssemblyRound.attach(menu, state)) return false;
+            if (!usable(player, menu, state)) return false;
             handleCoreSlotClick(player, menu, location, state, AssemblyDrive.UPGRADE_SLOT,
                 Icon.ASSEMBLY_UPGRADE_SLOT, OverclockCore::isOverclockCore,
                 CellnetText.ASSEMBLY_UPGRADE_INVALID);
@@ -150,7 +156,7 @@ public class AssemblyMenu {
         });
 
         menu.addMenuClickHandler(AssemblyDrive.SMART_SLOT, (player, slot, clicked, action) -> {
-            if (AssemblyRound.attach(menu, state)) handleSmartSlotClick(player, menu, location, state);
+            if (usable(player, menu, state)) handleSmartSlotClick(player, menu, location, state);
             return false;
         });
 

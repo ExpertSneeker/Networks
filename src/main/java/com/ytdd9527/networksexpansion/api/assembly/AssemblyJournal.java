@@ -131,6 +131,31 @@ public final class AssemblyJournal {
         return false;
     }
 
+    /** Quarantined while loading. A machine that failed during a transfer of this session never qualifies. */
+    boolean heldSinceLoad() {
+        return state.quarantined && !state.ready && !stopping && !retired && !busy() && matches(data);
+    }
+
+    CompletableFuture<AssemblyFiles.Unsealed> inspect() {
+        String expected = marker;
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return store.inspect(address, expected);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }, WRITER);
+    }
+
+    CompletableFuture<Void> release(String token) {
+        String expected = marker;
+        return async(() -> store.release(address, expected, token));
+    }
+
+    String key() {
+        return address.key();
+    }
+
     boolean busy() {
         return write != null || mutating;
     }
